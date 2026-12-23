@@ -1,0 +1,51 @@
+{
+  "appId": "com.silviastudio.dfl.admin",
+  "productName": "Silvia Yönetim Paneli",
+  "copyright": "Copyright © 2026 Silvia Studio",
+  "directories": {
+    "output": "release",
+    "buildResources": "build"
+  },
+  "files": [
+    "electron/**/*",
+    "dist/**/*",
+    "build/**/*"
+  ],
+  "extraResources": [
+    {
+      "from": "../server/dist",
+      "to": "server/dist"
+    },
+    {
+      "from": "../server/package.json",
+      "to": "server/package.json"
+    },
+    {
+      "from": "../display/dist",
+      "to": "display/dist"
+    },
+    {
+      "from": "../admin/dist",
+      "to": "admin/dist"
+    }
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "build/icon.ico"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Silvia Yönetim Paneli"
+  },
+  "electronVersion": "35.7.5"
+}

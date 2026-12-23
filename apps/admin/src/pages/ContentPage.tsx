@@ -1,0 +1,1613 @@
+import {SmartData} from '../components/SmartData';
+import { useState } from 'react';
+import {
+  Plus,
+  Trash2,
+  Upload,
+  Download,
+  FileUp,
+  Pin,
+  GripVertical,
+  Pencil,
+  Check,
+  X,
+  ArrowLeft,
+  ArrowRight,
+} from 'lucide-react';
+import {
+  ALL_DAYS_TR,
+  DAY_LABELS_TR,
+  generateId,
+  getIsoDateString,
+  normalizeDayOfWeek,
+  objectsToCsv,
+  parseCsvRows,
+  WEEKDAYS_TR,
+  type AnnouncementPriority,
+  type CalendarEventType,
+  type ContentData,
+  type DayOfWeek,
+  type LayoutConfig,
+} from '@silvia/shared';
+import { api, downloadTextFile, resolveAdminMediaUrl } from '../lib/api';
+
+export type ContentTabKey =
+  | 'announcements'
+  | 'photos'
+  | 'videos'
+  | 'news'
+  | 'schedule'
+  | 'duty'
+  | 'staff'
+  | 'calendar'
+  | 'dorm-menu'
+  | 'dorm-duty';
+
+interface Props {
+  activeTab: ContentTabKey;
+  content: ContentData;
+  layout?: LayoutConfig;
+  onSaveSection: <K extends keyof ContentData>(section: K, items: ContentData[K]) => Promise<void>;
+  onSaveContent?: <K extends keyof ContentData>(section: K, items: ContentData[K]) => Promise<void>;
+  onSaveLayout?: (layout: LayoutConfig) => Promise<void>;
+  onNotify: (msg: string, isError?: boolean) => void;
+}
+
+const META: Record<ContentTabKey, { title: string; subtitle: string }> = {
+  announcements: { title: 'Duyurular', subtitle: 'Önem derecesine göre etiketlenen ve ekranda otomatik dönen duyurular.' },
+  photos: { title: 'Resim Galerisi', subtitle: 'Slayt gösterisinde yayınlanacak yerel okul fotoğraflarını yükleyin.' },
+  videos: { title: 'Videolar', subtitle: 'Yerel MP4/WebM tanıtım ve etkinlik videolarını yönetin.' },
+  news: { title: 'Okul Haberleri', subtitle: 'Görsel, özet ve kategori destekli okul haber kartları.' },
+  schedule: { title: 'Ders Programı ve Zil Saatleri', subtitle: 'Sınıf bazlı aktif dersleri ve zil saatlerini CSV ile toplu yönetebilirsiniz.' },
+  duty: { title: 'Nöbetçi Öğretmenler', subtitle: 'Güne ve kat/bölüme göre otomatik değişen nöbet listesi.' },
+  staff: { title: 'Öğretmenler / Kadro', subtitle: 'Okul yönetimi, öğretmen ve rehberlik kadrosu.' },
+  calendar: { title: 'Akademik ve Etkinlik Takvimi', subtitle: 'Yaklaşan sınavlar, törenler, toplantılar ve tatiller.' },
+  'dorm-menu': { title: 'Pansiyon Yemek Listesi', subtitle: 'Günlük öğle yemeği menüsü ve kalori bilgisi.' },
+  'dorm-duty': { title: 'Pansiyon Nöbetçi Öğretmenleri', subtitle: 'Pansiyon belletmen ve gece nöbeti listesi.' },
+};
+
+export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveLayout, onNotify }: Props) {
+  const [busy, setBusy] = useState(false);
+  const [dragPhotoId, setDragPhotoId] = useState<string | null>(null);
+  const [editingPhotoId, setEditingPhotoId] = useState<string | null>(null);
+  const [editPhotoTitle, setEditPhotoTitle] = useState('');
+  const [editPhotoCaption, setEditPhotoCaption] = useState('');
+  const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
+  const [editVideoTitle, setEditVideoTitle] = useState('');
+  const [editVideoDesc, setEditVideoDesc] = useState('');
+
+  // Form durumları
+  const [annForm, setAnnForm] = useState({
+    title: '',
+    body: '',
+    priority: 'normal' as AnnouncementPriority,
+    category: 'Genel',
+    date: getIsoDateString(),
+    pinned: false,
+  });
+
+  const [photoTitle, setPhotoTitle] = useState('');
+  const [photoCaption, setPhotoCaption] = useState('');
+
+  const [videoTitle, setVideoTitle] = useState('');
+  const [videoDesc, setVideoDesc] = useState('');
+
+  const [newsForm, setNewsForm] = useState({
+    title: '',
+    summary: '',
+    category: 'Etkinlik',
+    author: 'Okul Müdürlüğü',
+    date: getIsoDateString(),
+    imageUrl: '',
+  });
+
+  const [lessonDay, setLessonDay] = useState<DayOfWeek>('pazartesi');
+  const [lessonForm, setLessonForm] = useState({
+    period: 1,
+    className: '9-A',
+    subject: '',
+    teacher: '',
+    room: '',
+  });
+
+  const [dutyDay, setDutyDay] = useState<DayOfWeek>('pazartesi');
+  const [dutyForm, setDutyForm] = useState({
+    area: 'Zemin Kat',
+    teacher: '',
+    timeRange: '08:00 – 15:40',
+    note: '',
+  });
+
+  const [staffForm, setStaffForm] = useState({
+    name: '',
+    role: '',
+    branch: '',
+    group: 'ogretmen' as 'yonetim' | 'ogretmen' | 'rehberlik' | 'personel',
+    photoUrl: '',
+  });
+
+  const [evForm, setEvForm] = useState({
+    title: '',
+    date: getIsoDateString(),
+    type: 'etkinlik' as CalendarEventType,
+    location: '',
+  });
+
+  const [menuDay, setMenuDay] = useState<DayOfWeek>('pazartesi');
+  const initialMenu = content.dormMenus.find((m) => m.dayOfWeek === 'pazartesi');
+  const [menuForm, setMenuForm] = useState({
+    lunch: initialMenu?.lunch.join(', ') ?? '',
+    lunchCalories: initialMenu?.lunchCalories ?? 800,
+  });
+
+  const [ddutyForm, setDdutyForm] = useState({
+    day: 'pazartesi' as DayOfWeek,
+    teacher: '',
+    role: 'Belletmen',
+    shift: '16:30 – 08:00',
+    floor: 'Erkek Pansiyonu',
+  });
+
+  const handleUploadAsset = async (file: File, kind: 'image' | 'video'): Promise<string | null> => {
+    setBusy(true);
+    try {
+      const asset = await api.uploadMedia(file, kind);
+      return asset.url;
+    } catch (err) {
+      onNotify((err as Error).message, true);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clearSection = <K extends keyof ContentData>(section: K, label: string) => {
+    if (!window.confirm(`${label} listesinin tamamını temizlemek istediğinize emin misiniz?`)) return;
+    void onSaveSection(section, [] as unknown as ContentData[K]);
+    onNotify(`${label} temizlendi.`);
+  };
+
+  const info = META[activeTab];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">{info.title}</h2>
+          <p className="text-xs text-slate-500">{info.subtitle}</p>
+        </div>
+      </div>
+
+      {/* 1. DUYURULAR */}
+        {(['schedule','duty','dorm-menu','dorm-duty','calendar','staff'] as ContentTabKey[]).includes(activeTab) && (
+          <details className="rounded-xl border border-slate-200 bg-white p-4">
+            <summary className="cursor-pointer text-sm font-semibold">Aylık tablo ve Akıllı Excel İçe Aktar</summary>
+            <div className="mt-4"><SmartData key={activeTab}
+              initialTarget={({schedule:'lessons',duty:'dutyTeachers','dorm-menu':'dormMenus','dorm-duty':'dormDuties',calendar:'calendarEvents',staff:'staff'} as const)[activeTab as 'schedule'|'duty'|'dorm-menu'|'dorm-duty'|'calendar'|'staff']}
+              content={content} onSave={onSaveSection} onNotify={onNotify}/></div>
+          </details>
+        )}
+
+      {activeTab === 'announcements' && (
+        <div className="space-y-5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!annForm.title.trim()) return;
+              const next = [
+                {
+                  id: generateId('ann'),
+                  title: annForm.title.trim(),
+                  body: annForm.body.trim(),
+                  priority: annForm.priority,
+                  category: annForm.category.trim() || 'Genel',
+                  date: annForm.date,
+                  pinned: annForm.pinned,
+                  active: true,
+                },
+                ...content.announcements,
+              ];
+              void onSaveSection('announcements', next);
+              setAnnForm({ ...annForm, title: '', body: '', pinned: false });
+              onNotify('Duyuru taslağa eklendi.');
+            }}
+            className="rounded-xl border border-slate-200 bg-white p-5 space-y-3"
+          >
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+              <input
+                type="text"
+                required
+                value={annForm.title}
+                onChange={(e) => setAnnForm({ ...annForm, title: e.target.value })}
+                placeholder="Duyuru başlığı"
+                className="md:col-span-2 rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
+              />
+              <select
+                value={annForm.priority}
+                onChange={(e) => setAnnForm({ ...annForm, priority: e.target.value as AnnouncementPriority })}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                <option value="normal">Normal</option>
+                <option value="onemli">Önemli</option>
+                <option value="acil">Acil</option>
+              </select>
+              <input
+                type="text"
+                value={annForm.category}
+                onChange={(e) => setAnnForm({ ...annForm, category: e.target.value })}
+                placeholder="Kategori (Sınav, Bilim...)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <textarea
+              rows={2}
+              value={annForm.body}
+              onChange={(e) => setAnnForm({ ...annForm, body: e.target.value })}
+              placeholder="Duyuru metni"
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-4 text-xs">
+                <input
+                  type="date"
+                  value={annForm.date}
+                  onChange={(e) => setAnnForm({ ...annForm, date: e.target.value })}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1.5"
+                />
+                <label className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={annForm.pinned}
+                    onChange={(e) => setAnnForm({ ...annForm, pinned: e.target.checked })}
+                  />
+                  Üste sabitle
+                </label>
+              </div>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                <Plus className="h-3.5 w-3.5" /> Duyuru Ekle
+              </button>
+            </div>
+          </form>
+
+          <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+              <span className="text-sm font-semibold text-slate-900">
+                Duyuru Listesi ({content.announcements.length})
+              </span>
+              {content.announcements.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => clearSection('announcements', 'Duyurular')}
+                  className="text-xs font-medium text-red-600 hover:underline"
+                >
+                  Tümünü Temizle
+                </button>
+              )}
+            </div>
+            <div className="divide-y divide-slate-100">
+              {content.announcements.map((a) => (
+                <div key={a.id} className="flex items-start justify-between gap-4 px-5 py-3.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          a.priority === 'acil'
+                            ? 'bg-red-100 text-red-800'
+                            : a.priority === 'onemli'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-blue-100 text-blue-800'
+                        }`}
+                      >
+                        {a.priority}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-900">{a.title}</span>
+                      {a.pinned && <Pin className="h-3 w-3 text-amber-600" />}
+                      <span className="text-[11px] text-slate-400">{a.date} · {a.category}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600">{a.body}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void onSaveSection(
+                          'announcements',
+                          content.announcements.map((x) => (x.id === a.id ? { ...x, active: !x.active } : x))
+                        )
+                      }
+                      className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
+                        a.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {a.active ? 'Aktif' : 'Pasif'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void onSaveSection(
+                          'announcements',
+                          content.announcements.filter((x) => x.id !== a.id)
+                        )
+                      }
+                      className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {content.announcements.length === 0 && (
+                <div className="p-8 text-center text-xs text-slate-500">Henüz duyuru eklenmemiş.</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2. RESİMLER */}
+      {activeTab === 'photos' && (() => {
+        const orderedPhotos = [...content.photos].sort((a, b) => a.order - b.order);
+        const photoWidget = layout?.widgets.find((w) => w.type === 'photos');
+
+        const reorderPhotos = (list: typeof orderedPhotos) => {
+          const normalized = list.map((item, i) => ({ ...item, order: i + 1 }));
+          void onSaveSection('photos', normalized);
+        };
+
+        const movePhoto = (idx: number, delta: number) => {
+          const nextIdx = idx + delta;
+          if (nextIdx < 0 || nextIdx >= orderedPhotos.length) return;
+          const copy = [...orderedPhotos];
+          const [moved] = copy.splice(idx, 1);
+          copy.splice(nextIdx, 0, moved);
+          reorderPhotos(copy);
+        };
+
+        const handleDropPhoto = (targetId: string) => {
+          if (!dragPhotoId || dragPhotoId === targetId) {
+            setDragPhotoId(null);
+            return;
+          }
+          const copy = [...orderedPhotos];
+          const fromIdx = copy.findIndex((p) => p.id === dragPhotoId);
+          const toIdx = copy.findIndex((p) => p.id === targetId);
+          if (fromIdx === -1 || toIdx === -1) return;
+          const [moved] = copy.splice(fromIdx, 1);
+          copy.splice(toIdx, 0, moved);
+          reorderPhotos(copy);
+          setDragPhotoId(null);
+          onNotify('Fotoğraf sırası güncellendi.');
+        };
+
+        const updatePhotoSettings = (patch: { intervalSeconds?: number; transition?: 'fade' | 'slide' | 'none' }) => {
+          if (!layout || !onSaveLayout || !photoWidget) return;
+          void onSaveLayout({
+            ...layout,
+            widgets: layout.widgets.map((w) =>
+              w.id === photoWidget.id ? { ...w, settings: { ...w.settings, ...patch } } : w
+            ),
+          });
+        };
+
+        return (
+          <div className="space-y-5">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <input
+                  type="text"
+                  value={photoTitle}
+                  onChange={(e) => setPhotoTitle(e.target.value)}
+                  placeholder="Fotoğraf başlığı (opsiyonel)"
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  value={photoCaption}
+                  onChange={(e) => setPhotoCaption(e.target.value)}
+                  placeholder="Kısa açıklama (opsiyonel)"
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">
+                  <Upload className="h-3.5 w-3.5" />
+                  {busy ? 'Yükleniyor…' : 'Fotoğraf Yükle (JPG / PNG / WebP)'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const url = await handleUploadAsset(f, 'image');
+                      if (!url) return;
+                      void onSaveSection('photos', [
+                        ...orderedPhotos,
+                        {
+                          id: generateId('ph'),
+                          title: photoTitle.trim() || f.name.replace(/\.[^.]+$/, ''),
+                          caption: photoCaption.trim() || undefined,
+                          imageUrl: url,
+                          order: orderedPhotos.length + 1,
+                          active: true,
+                        },
+                      ]);
+                      setPhotoTitle('');
+                      setPhotoCaption('');
+                      onNotify('Fotoğraf galeriye eklendi.');
+                    }}
+                  />
+                </label>
+
+                {photoWidget && onSaveLayout && (
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+                    <label className="inline-flex items-center gap-2">
+                      <span>Slayt Süresi: <strong>{photoWidget.settings?.intervalSeconds ?? 6}s</strong></span>
+                      <input
+                        type="range"
+                        min={3}
+                        max={20}
+                        value={photoWidget.settings?.intervalSeconds ?? 6}
+                        onChange={(e) => updatePhotoSettings({ intervalSeconds: Number(e.target.value) })}
+                        className="w-24"
+                      />
+                    </label>
+                    <label className="inline-flex items-center gap-1.5">
+                      <span>Efekt:</span>
+                      <select
+                        value={photoWidget.settings?.transition ?? 'fade'}
+                        onChange={(e) =>
+                          updatePhotoSettings({ transition: e.target.value as 'fade' | 'slide' | 'none' })
+                        }
+                        className="rounded border border-slate-200 bg-white px-2 py-1 text-xs"
+                      >
+                        <option value="fade">Yumuşak Geçiş</option>
+                        <option value="slide">Yatay Kayma</option>
+                        <option value="none">Anında</option>
+                      </select>
+                    </label>
+                  </div>
+                )}
+
+                {orderedPhotos.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => clearSection('photos', 'Resim Galerisi')}
+                    className="text-xs font-medium text-red-600 hover:underline"
+                  >
+                    Tümünü Temizle
+                  </button>
+                )}
+              </div>
+              {orderedPhotos.length > 1 && (
+                <p className="text-[11px] text-slate-400">
+                  İpucu: Kartları sürükleyip bırakarak veya ok düğmeleriyle slayt sırasını değiştirebilirsiniz.
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {orderedPhotos.map((ph, idx) => {
+                const isEditing = editingPhotoId === ph.id;
+                const isDragging = dragPhotoId === ph.id;
+                return (
+                  <div
+                    key={ph.id}
+                    draggable={!isEditing}
+                    onDragStart={() => setDragPhotoId(ph.id)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => handleDropPhoto(ph.id)}
+                    onDragEnd={() => setDragPhotoId(null)}
+                    className={`overflow-hidden rounded-xl border bg-white transition ${
+                      isDragging ? 'border-blue-500 opacity-60 ring-2 ring-blue-300' : 'border-slate-200'
+                    }`}
+                  >
+                    <div className="relative aspect-video bg-slate-100">
+                      <img src={resolveAdminMediaUrl(ph.imageUrl)} alt={ph.title} className="h-full w-full object-cover" />
+                      <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded bg-slate-900/75 px-2 py-0.5 text-[10px] font-semibold text-white cursor-grab">
+                        <GripVertical className="h-3 w-3" /> #{idx + 1}
+                      </span>
+                    </div>
+
+                    <div className="p-3 space-y-2">
+                      {isEditing ? (
+                        <div className="space-y-2">
+                          <input
+                            type="text"
+                            value={editPhotoTitle}
+                            onChange={(e) => setEditPhotoTitle(e.target.value)}
+                            placeholder="Başlık"
+                            className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={editPhotoCaption}
+                            onChange={(e) => setEditPhotoCaption(e.target.value)}
+                            placeholder="Açıklama"
+                            className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                          />
+                          <div className="flex justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void onSaveSection(
+                                  'photos',
+                                  orderedPhotos.map((x) =>
+                                    x.id === ph.id
+                                      ? { ...x, title: editPhotoTitle.trim(), caption: editPhotoCaption.trim() || undefined }
+                                      : x
+                                  )
+                                );
+                                setEditingPhotoId(null);
+                                onNotify('Fotoğraf bilgisi güncellendi.');
+                              }}
+                              className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                            >
+                              <Check className="h-3 w-3" /> Kaydet
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingPhotoId(null)}
+                              className="inline-flex items-center gap-1 rounded bg-slate-200 px-2 py-1 text-[11px] text-slate-700"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-slate-900">{ph.title}</div>
+                            {ph.caption && <div className="truncate text-[11px] text-slate-500">{ph.caption}</div>}
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              title="Düzenle"
+                              onClick={() => {
+                                setEditingPhotoId(ph.id);
+                                setEditPhotoTitle(ph.title);
+                                setEditPhotoCaption(ph.caption ?? '');
+                              }}
+                              className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void onSaveSection(
+                                  'photos',
+                                  orderedPhotos.map((x) => (x.id === ph.id ? { ...x, active: !x.active } : x))
+                                )
+                              }
+                              className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                                ph.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {ph.active ? 'Açık' : 'Gizli'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => reorderPhotos(orderedPhotos.filter((x) => x.id !== ph.id))}
+                              className="rounded p-1 text-slate-400 hover:text-red-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {!isEditing && orderedPhotos.length > 1 && (
+                        <div className="flex justify-end gap-1 pt-1 border-t border-slate-100">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => movePhoto(idx, -1)}
+                            className="rounded border border-slate-200 p-1 text-slate-500 hover:bg-slate-50 disabled:opacity-30"
+                            title="Sola / Öne Taşı"
+                          >
+                            <ArrowLeft className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === orderedPhotos.length - 1}
+                            onClick={() => movePhoto(idx, 1)}
+                            className="rounded border border-slate-200 p-1 text-slate-500 hover:bg-slate-50 disabled:opacity-30"
+                            title="Sağa / Arkaya Taşı"
+                          >
+                            <ArrowRight className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* 3. VİDEOLAR */}
+      {activeTab === 'videos' && (
+        <div className="space-y-5">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <input
+                type="text"
+                value={videoTitle}
+                onChange={(e) => setVideoTitle(e.target.value)}
+                placeholder="Video başlığı"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                value={videoDesc}
+                onChange={(e) => setVideoDesc(e.target.value)}
+                placeholder="Kısa açıklama (opsiyonel)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">
+              <Upload className="h-3.5 w-3.5" />
+              {busy ? 'Yükleniyor…' : 'Yerel Video Yükle (MP4 / WebM · max 150 MB)'}
+              <input
+                type="file"
+                accept="video/mp4,video/webm"
+                className="hidden"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  const url = await handleUploadAsset(f, 'video');
+                  if (!url) return;
+                  void onSaveSection('videos', [
+                    ...content.videos,
+                    {
+                      id: generateId('vid'),
+                      title: videoTitle.trim() || f.name.replace(/\.[^.]+$/, ''),
+                      description: videoDesc.trim() || undefined,
+                      videoUrl: url,
+                      order: content.videos.length + 1,
+                      active: true,
+                    },
+                  ]);
+                  setVideoTitle('');
+                  setVideoDesc('');
+                  onNotify('Video yüklendi.');
+                }}
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {[...content.videos]
+              .sort((a, b) => a.order - b.order)
+              .map((v) => {
+                const isEditing = editingVideoId === v.id;
+                return (
+                  <div key={v.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    <video src={resolveAdminMediaUrl(v.videoUrl)} controls className="aspect-video w-full bg-black" />
+                    <div className="p-3">
+                      {isEditing ? (
+                        <div className="space-y-2">
+                          <input
+                            type="text"
+                            value={editVideoTitle}
+                            onChange={(e) => setEditVideoTitle(e.target.value)}
+                            className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={editVideoDesc}
+                            onChange={(e) => setEditVideoDesc(e.target.value)}
+                            placeholder="Açıklama"
+                            className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                          />
+                          <div className="flex justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void onSaveSection(
+                                  'videos',
+                                  content.videos.map((x) =>
+                                    x.id === v.id
+                                      ? { ...x, title: editVideoTitle.trim(), description: editVideoDesc.trim() || undefined }
+                                      : x
+                                  )
+                                );
+                                setEditingVideoId(null);
+                                onNotify('Video bilgisi güncellendi.');
+                              }}
+                              className="rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                            >
+                              Kaydet
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingVideoId(null)}
+                              className="rounded bg-slate-200 px-2 py-1 text-[11px] text-slate-700"
+                            >
+                              Vazgeç
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-slate-900">{v.title}</div>
+                            {v.description && <div className="truncate text-[11px] text-slate-500">{v.description}</div>}
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingVideoId(v.id);
+                                setEditVideoTitle(v.title);
+                                setEditVideoDesc(v.description ?? '');
+                              }}
+                              className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void onSaveSection('videos', content.videos.filter((x) => x.id !== v.id))}
+                              className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            {content.videos.length === 0 && (
+              <div className="col-span-full rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+                Henüz video yüklenmemiş. Videolar modülünü Düzenleyici üzerinden ekranda aktif edebilirsiniz.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 4. HABERLER */}
+      {activeTab === 'news' && (
+        <div className="space-y-5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newsForm.title.trim()) return;
+              void onSaveSection('news', [
+                {
+                  id: generateId('news'),
+                  title: newsForm.title.trim(),
+                  summary: newsForm.summary.trim(),
+                  category: newsForm.category,
+                  author: newsForm.author,
+                  date: newsForm.date,
+                  imageUrl: newsForm.imageUrl || undefined,
+                  active: true,
+                },
+                ...content.news,
+              ]);
+              setNewsForm({ ...newsForm, title: '', summary: '', imageUrl: '' });
+              onNotify('Haber eklendi.');
+            }}
+            className="rounded-xl border border-slate-200 bg-white p-5 space-y-3"
+          >
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <input
+                type="text"
+                required
+                value={newsForm.title}
+                onChange={(e) => setNewsForm({ ...newsForm, title: e.target.value })}
+                placeholder="Haber başlığı"
+                className="md:col-span-2 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                value={newsForm.category}
+                onChange={(e) => setNewsForm({ ...newsForm, category: e.target.value })}
+                placeholder="Kategori"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <textarea
+              rows={2}
+              value={newsForm.summary}
+              onChange={(e) => setNewsForm({ ...newsForm, summary: e.target.value })}
+              placeholder="Haber özeti"
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <input
+                  type="date"
+                  value={newsForm.date}
+                  onChange={(e) => setNewsForm({ ...newsForm, date: e.target.value })}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1.5"
+                />
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50">
+                  <Upload className="h-3.5 w-3.5" />
+                  {newsForm.imageUrl ? 'Görsel Yüklendi' : 'Kapak Görseli Seç'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const url = await handleUploadAsset(f, 'image');
+                      if (url) setNewsForm((prev) => ({ ...prev, imageUrl: url }));
+                    }}
+                  />
+                </label>
+              </div>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                <Plus className="h-3.5 w-3.5" /> Haber Ekle
+              </button>
+            </div>
+          </form>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {content.news.map((n) => (
+              <div key={n.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white flex flex-col">
+                {n.imageUrl && (
+                  <img src={resolveAdminMediaUrl(n.imageUrl)} alt={n.title} className="h-32 w-full object-cover" />
+                )}
+                <div className="p-4 flex-1 flex flex-col justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-semibold text-blue-700">
+                      {n.category} · <span className="text-slate-400 font-normal">{n.date}</span>
+                    </div>
+                    <h4 className="mt-1 text-sm font-semibold text-slate-900 line-clamp-2">{n.title}</h4>
+                    <p className="mt-1 text-xs text-slate-600 line-clamp-2">{n.summary}</p>
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => void onSaveSection('news', content.news.filter((x) => x.id !== n.id))}
+                      className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 5. DERS PROGRAMI & ZİL */}
+      {activeTab === 'schedule' && (
+        <div className="space-y-5">
+          {/* Zil Saatleri */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5">
+            <h3 className="mb-3 text-sm font-semibold text-slate-900">Zil ve Ders Saatleri</h3>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {content.bellSchedule.map((b, idx) => (
+                <div key={idx} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                  <span className="w-24 font-semibold text-slate-800 truncate">{b.label}</span>
+                  <input
+                    type="time"
+                    value={b.start}
+                    onChange={(e) => {
+                      const next = [...content.bellSchedule];
+                      next[idx] = { ...b, start: e.target.value };
+                      void onSaveSection('bellSchedule', next);
+                    }}
+                    className="rounded border border-slate-200 bg-white px-1.5 py-0.5 tabular-nums"
+                  />
+                  <span>–</span>
+                  <input
+                    type="time"
+                    value={b.end}
+                    onChange={(e) => {
+                      const next = [...content.bellSchedule];
+                      next[idx] = { ...b, end: e.target.value };
+                      void onSaveSection('bellSchedule', next);
+                    }}
+                    className="rounded border border-slate-200 bg-white px-1.5 py-0.5 tabular-nums"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* CSV & Ders ekleme */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-1.5">
+                {WEEKDAYS_TR.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setLessonDay(d)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      lessonDay === d
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {DAY_LABELS_TR[d]}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const csv = objectsToCsv(
+                      content.lessons as unknown as Record<string, unknown>[],
+                      [
+                        { key: 'day', header: 'gun' },
+                        { key: 'period', header: 'ders_no' },
+                        { key: 'className', header: 'sinif' },
+                        { key: 'subject', header: 'ders' },
+                        { key: 'teacher', header: 'ogretmen' },
+                        { key: 'room', header: 'derslik' },
+                      ]
+                    );
+                    downloadTextFile('ders-programi.csv', csv);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5" /> CSV Dışa Aktar
+                </button>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">
+                  <FileUp className="h-3.5 w-3.5" /> CSV İçe Aktar
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const rows = parseCsvRows(await f.text());
+                      const dataRows = rows.slice(1).filter((r) => r.length >= 5);
+                      if (dataRows.length === 0) {
+                        onNotify('CSV içinde geçerli satır bulunamadı.', true);
+                        return;
+                      }
+                      const imported = dataRows.map((r) => ({
+                        id: generateId('lsn'),
+                        day: normalizeDayOfWeek(r[0]),
+                        period: Math.max(1, Number(r[1]) || 1),
+                        className: r[2],
+                        subject: r[3],
+                        teacher: r[4],
+                        room: r[5] || undefined,
+                      }));
+                      void onSaveSection('lessons', imported);
+                      onNotify(`${imported.length} ders kaydı CSV'den yüklendi.`);
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!lessonForm.subject.trim()) return;
+                void onSaveSection('lessons', [
+                  ...content.lessons,
+                  {
+                    id: generateId('lsn'),
+                    day: lessonDay,
+                    period: Number(lessonForm.period),
+                    className: lessonForm.className.trim(),
+                    subject: lessonForm.subject.trim(),
+                    teacher: lessonForm.teacher.trim(),
+                    room: lessonForm.room.trim() || undefined,
+                  },
+                ]);
+                setLessonForm({ ...lessonForm, subject: '', teacher: '' });
+                onNotify('Ders eklendi.');
+              }}
+              className="grid grid-cols-2 gap-2 md:grid-cols-6"
+            >
+              <input
+                type="number"
+                min={1}
+                max={10}
+                value={lessonForm.period}
+                onChange={(e) => setLessonForm({ ...lessonForm, period: Number(e.target.value) })}
+                placeholder="Saat"
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+              />
+              <input
+                type="text"
+                value={lessonForm.className}
+                onChange={(e) => setLessonForm({ ...lessonForm, className: e.target.value })}
+                placeholder="Sınıf (9-A)"
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+              />
+              <input
+                type="text"
+                required
+                value={lessonForm.subject}
+                onChange={(e) => setLessonForm({ ...lessonForm, subject: e.target.value })}
+                placeholder="Ders adı"
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+              />
+              <input
+                type="text"
+                value={lessonForm.teacher}
+                onChange={(e) => setLessonForm({ ...lessonForm, teacher: e.target.value })}
+                placeholder="Öğretmen"
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+              />
+              <input
+                type="text"
+                value={lessonForm.room}
+                onChange={(e) => setLessonForm({ ...lessonForm, room: e.target.value })}
+                placeholder="Derslik"
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+              />
+              <button
+                type="submit"
+                className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                + Ekle
+              </button>
+            </form>
+
+            <div className="overflow-x-auto max-h-96 overflow-y-auto rounded-lg border border-slate-200">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 bg-slate-50 text-slate-500">
+                  <tr>
+                    <th className="px-3 py-2">Ders</th>
+                    <th className="px-3 py-2">Sınıf</th>
+                    <th className="px-3 py-2">Branş</th>
+                    <th className="px-3 py-2">Öğretmen</th>
+                    <th className="px-3 py-2">Derslik</th>
+                    <th className="px-3 py-2 text-right">Sil</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {content.lessons
+                    .filter((l) => l.day === lessonDay)
+                    .sort((a, b) => a.period - b.period || a.className.localeCompare(b.className))
+                    .map((l) => (
+                      <tr key={l.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-2 font-semibold tabular-nums">{l.period}. Ders</td>
+                        <td className="px-3 py-2 font-semibold text-blue-700">{l.className}</td>
+                        <td className="px-3 py-2">{l.subject}</td>
+                        <td className="px-3 py-2 text-slate-600">{l.teacher}</td>
+                        <td className="px-3 py-2 text-slate-500">{l.room || '—'}</td>
+                        <td className="px-3 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => void onSaveSection('lessons', content.lessons.filter((x) => x.id !== l.id))}
+                            className="text-slate-400 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5 inline" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. NÖBETÇİ ÖĞRETMENLER */}
+      {activeTab === 'duty' && (
+        <div className="space-y-5">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-1.5">
+                {WEEKDAYS_TR.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setDutyDay(d)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                      dutyDay === d ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {DAY_LABELS_TR[d]}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadTextFile(
+                      'nobetci-ogretmenler.csv',
+                      objectsToCsv(
+                        content.dutyTeachers as unknown as Record<string, unknown>[],
+                        [
+                          { key: 'day', header: 'gun' },
+                          { key: 'area', header: 'alan' },
+                          { key: 'teacher', header: 'ogretmen' },
+                          { key: 'timeRange', header: 'saat' },
+                          { key: 'note', header: 'not' },
+                        ]
+                      )
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                >
+                  <Download className="h-3.5 w-3.5" /> CSV Dışa Aktar
+                </button>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">
+                  <FileUp className="h-3.5 w-3.5" /> CSV İçe Aktar
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const rows = parseCsvRows(await f.text()).slice(1).filter((r) => r.length >= 3);
+                      const imported = rows.map((r) => ({
+                        id: generateId('duty'),
+                        day: normalizeDayOfWeek(r[0]),
+                        area: r[1],
+                        teacher: r[2],
+                        timeRange: r[3] || '08:00 – 15:40',
+                        note: r[4] || undefined,
+                      }));
+                      void onSaveSection('dutyTeachers', imported);
+                      onNotify(`${imported.length} nöbet kaydı içe aktarıldı.`);
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!dutyForm.teacher.trim()) return;
+                void onSaveSection('dutyTeachers', [
+                  ...content.dutyTeachers,
+                  { id: generateId('duty'), day: dutyDay, ...dutyForm },
+                ]);
+                setDutyForm({ ...dutyForm, teacher: '', note: '' });
+                onNotify('Nöbet kaydı eklendi.');
+              }}
+              className="grid grid-cols-1 gap-2 sm:grid-cols-5"
+            >
+              <input
+                type="text"
+                value={dutyForm.area}
+                onChange={(e) => setDutyForm({ ...dutyForm, area: e.target.value })}
+                placeholder="Kat / Bölüm"
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+              />
+              <input
+                type="text"
+                required
+                value={dutyForm.teacher}
+                onChange={(e) => setDutyForm({ ...dutyForm, teacher: e.target.value })}
+                placeholder="Öğretmen adı"
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+              />
+              <input
+                type="text"
+                value={dutyForm.timeRange}
+                onChange={(e) => setDutyForm({ ...dutyForm, timeRange: e.target.value })}
+                placeholder="Saat aralığı"
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+              />
+              <input
+                type="text"
+                value={dutyForm.note}
+                onChange={(e) => setDutyForm({ ...dutyForm, note: e.target.value })}
+                placeholder="Not (opsiyonel)"
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+              />
+              <button type="submit" className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">
+                + Ekle
+              </button>
+            </form>
+
+            <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              {content.dutyTeachers
+                .filter((d) => d.day === dutyDay)
+                .map((d) => (
+                  <div key={d.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
+                    <div>
+                      <span className="font-semibold text-blue-700 mr-2">{d.area}</span>
+                      <span className="font-medium text-slate-900">{d.teacher}</span>
+                      <span className="ml-2 text-xs text-slate-500">{d.timeRange} {d.note ? `· ${d.note}` : ''}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void onSaveSection('dutyTeachers', content.dutyTeachers.filter((x) => x.id !== d.id))}
+                      className="text-slate-400 hover:text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 7. ÖĞRETMENLER / KADRO */}
+      {activeTab === 'staff' && (
+        <div className="space-y-5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!staffForm.name.trim()) return;
+              void onSaveSection('staff', [
+                ...content.staff,
+                {
+                  id: generateId('st'),
+                  name: staffForm.name.trim(),
+                  role: staffForm.role.trim() || 'Öğretmen',
+                  branch: staffForm.branch.trim() || 'Genel',
+                  group: staffForm.group,
+                  photoUrl: staffForm.photoUrl || undefined,
+                  order: content.staff.length + 1,
+                  active: true,
+                },
+              ]);
+              setStaffForm({ ...staffForm, name: '', role: '', branch: '', photoUrl: '' });
+              onNotify('Kadro üyesi eklendi.');
+            }}
+            className="rounded-xl border border-slate-200 bg-white p-5 space-y-3"
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <input
+                type="text"
+                required
+                value={staffForm.name}
+                onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })}
+                placeholder="Ad Soyad"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                value={staffForm.role}
+                onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}
+                placeholder="Görev (Müdür, Fizik Öğr.)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                value={staffForm.branch}
+                onChange={(e) => setStaffForm({ ...staffForm, branch: e.target.value })}
+                placeholder="Branş"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <select
+                value={staffForm.group}
+                onChange={(e) => setStaffForm({ ...staffForm, group: e.target.value as typeof staffForm.group })}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                <option value="yonetim">Yönetim</option>
+                <option value="ogretmen">Öğretmen</option>
+                <option value="rehberlik">Rehberlik</option>
+                <option value="personel">Personel</option>
+              </select>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                <Upload className="h-3.5 w-3.5" />
+                {staffForm.photoUrl ? 'Fotoğraf Seçildi' : 'Fotoğraf Yükle (Opsiyonel)'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const url = await handleUploadAsset(f, 'image');
+                    if (url) setStaffForm((p) => ({ ...p, photoUrl: url }));
+                  }}
+                />
+              </label>
+              <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white">
+                + Kadroya Ekle
+              </button>
+            </div>
+          </form>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {content.staff.map((m) => (
+              <div key={m.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
+                <div className="flex items-center gap-3 min-w-0">
+                  {m.photoUrl ? (
+                    <img src={resolveAdminMediaUrl(m.photoUrl)} alt={m.name} className="h-10 w-10 rounded-full object-cover" />
+                  ) : (
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">
+                      {m.name.slice(0, 2).toLocaleUpperCase('tr-TR')}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-slate-900">{m.name}</div>
+                    <div className="truncate text-xs text-slate-500">{m.role} · {m.branch}</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void onSaveSection('staff', content.staff.filter((x) => x.id !== m.id))}
+                  className="text-slate-400 hover:text-red-600"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 8. AKADEMİK TAKVİM */}
+      {activeTab === 'calendar' && (
+        <div className="space-y-5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!evForm.title.trim()) return;
+              void onSaveSection('calendarEvents', [
+                ...content.calendarEvents,
+                { id: generateId('ev'), ...evForm, title: evForm.title.trim(), location: evForm.location.trim() || undefined },
+              ]);
+              setEvForm({ ...evForm, title: '', location: '' });
+              onNotify('Takvim etkinliği eklendi.');
+            }}
+            className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-5"
+          >
+            <input
+              type="text"
+              required
+              value={evForm.title}
+              onChange={(e) => setEvForm({ ...evForm, title: e.target.value })}
+              placeholder="Etkinlik / Sınav adı"
+              className="sm:col-span-2 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+            />
+            <input
+              type="date"
+              value={evForm.date}
+              onChange={(e) => setEvForm({ ...evForm, date: e.target.value })}
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+            />
+            <select
+              value={evForm.type}
+              onChange={(e) => setEvForm({ ...evForm, type: e.target.value as CalendarEventType })}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+            >
+              <option value="sinav">Sınav</option>
+              <option value="etkinlik">Etkinlik</option>
+              <option value="toren">Tören</option>
+              <option value="toplanti">Toplantı</option>
+              <option value="tatil">Tatil</option>
+            </select>
+            <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white">
+              + Ekle
+            </button>
+          </form>
+
+          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white overflow-hidden">
+            {[...content.calendarEvents]
+              .sort((a, b) => a.date.localeCompare(b.date))
+              .map((ev) => (
+                <div key={ev.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                  <div className="flex items-center gap-3">
+                    <span className="tabular-nums rounded bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                      {ev.date}
+                    </span>
+                    <div>
+                      <div className="text-sm font-semibold text-slate-900">{ev.title}</div>
+                      <div className="text-xs text-slate-500 capitalize">
+                        {ev.type} {ev.location ? `· ${ev.location}` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void onSaveSection('calendarEvents', content.calendarEvents.filter((x) => x.id !== ev.id))}
+                    className="text-slate-400 hover:text-red-600"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
+      {/* 9. PANSİYON YEMEK LİSTESİ */}
+      {activeTab === 'dorm-menu' && (
+        <div className="space-y-5">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-1.5">
+                {ALL_DAYS_TR.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => {
+                      setMenuDay(d);
+                      const existing = content.dormMenus.find((m) => m.dayOfWeek === d);
+                      if (existing) {
+                        setMenuForm({
+                          lunch: existing.lunch.join(', '),
+                          lunchCalories: existing.lunchCalories ?? 800,
+                        });
+                      }
+                    }}
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                      menuDay === d ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {DAY_LABELS_TR[d]}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadTextFile(
+                    'pansiyon-yemek-listesi.csv',
+                    objectsToCsv(
+                      content.dormMenus as unknown as Record<string, unknown>[],
+                      [
+                        { key: 'dayOfWeek', header: 'gun' },
+                        { key: 'lunch', header: 'ogle' },
+                        { key: 'lunchCalories', header: 'ogle_kcal' },
+                      ]
+                    )
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700"
+              >
+                <Download className="h-3.5 w-3.5" /> CSV Dışa Aktar
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const splitList = (s: string) => s.split(/[,|]/).map((x) => x.trim()).filter(Boolean);
+                const exists = content.dormMenus.find((m) => m.dayOfWeek === menuDay);
+                const updated = {
+                  id: exists?.id ?? `menu-${menuDay}`,
+                  date: exists?.date ?? getIsoDateString(),
+                  dayOfWeek: menuDay,
+                  lunch: splitList(menuForm.lunch),
+                  lunchCalories: Number(menuForm.lunchCalories) || undefined,
+                };
+                const next = exists
+                  ? content.dormMenus.map((m) => (m.dayOfWeek === menuDay ? updated : m))
+                  : [...content.dormMenus, updated];
+                void onSaveSection('dormMenus', next);
+                onNotify(`${DAY_LABELS_TR[menuDay]} yemek menüsü güncellendi.`);
+              }}
+              className="space-y-3"
+            >
+              {[
+                { key: 'lunch', calKey: 'lunchCalories', label: 'Öğle Yemeği (virgülle ayırın)' },
+              ].map((meal) => (
+                <div key={meal.key} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                  <input
+                    type="text"
+                    value={menuForm[meal.key as 'lunch']}
+                    onChange={(e) => setMenuForm({ ...menuForm, [meal.key]: e.target.value })}
+                    placeholder={meal.label}
+                    className="sm:col-span-9 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  />
+                  <input
+                    type="number"
+                    value={menuForm[meal.calKey as 'lunchCalories']}
+                    onChange={(e) => setMenuForm({ ...menuForm, [meal.calKey]: Number(e.target.value) })}
+                    placeholder="kcal"
+                    className="sm:col-span-3 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+              ))}
+              <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white">
+                {DAY_LABELS_TR[menuDay]} Menüsünü Kaydet
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 10. PANSİYON NÖBETÇİLERİ */}
+      {activeTab === 'dorm-duty' && (
+        <div className="space-y-5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!ddutyForm.teacher.trim()) return;
+              void onSaveSection('dormDuties', [
+                ...content.dormDuties,
+                { id: generateId('dduty'), ...ddutyForm, teacher: ddutyForm.teacher.trim() },
+              ]);
+              setDdutyForm({ ...ddutyForm, teacher: '' });
+              onNotify('Pansiyon nöbeti eklendi.');
+            }}
+            className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-6"
+          >
+            <select
+              value={ddutyForm.day}
+              onChange={(e) => setDdutyForm({ ...ddutyForm, day: e.target.value as DayOfWeek })}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm"
+            >
+              {ALL_DAYS_TR.map((d) => (
+                <option key={d} value={d}>{DAY_LABELS_TR[d]}</option>
+              ))}
+            </select>
+            <input
+              type="text"
+              required
+              value={ddutyForm.teacher}
+              onChange={(e) => setDdutyForm({ ...ddutyForm, teacher: e.target.value })}
+              placeholder="Öğretmen / Belletmen"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              value={ddutyForm.role}
+              onChange={(e) => setDdutyForm({ ...ddutyForm, role: e.target.value })}
+              placeholder="Görev"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              value={ddutyForm.floor}
+              onChange={(e) => setDdutyForm({ ...ddutyForm, floor: e.target.value })}
+              placeholder="Bölüm / Kat"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              value={ddutyForm.shift}
+              onChange={(e) => setDdutyForm({ ...ddutyForm, shift: e.target.value })}
+              placeholder="Saat"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+            />
+            <button type="submit" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white">
+              + Ekle
+            </button>
+          </form>
+
+          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white overflow-hidden">
+            {content.dormDuties.map((d) => (
+              <div key={d.id} className="flex items-center justify-between px-5 py-2.5 text-sm">
+                <div>
+                  <span className="mr-2 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                    {DAY_LABELS_TR[d.day]}
+                  </span>
+                  <span className="font-semibold text-slate-900">{d.teacher}</span>
+                  <span className="ml-2 text-xs text-slate-500">
+                    {d.role} · {d.floor} · {d.shift}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void onSaveSection('dormDuties', content.dormDuties.filter((x) => x.id !== d.id))}
+                  className="text-slate-400 hover:text-red-600"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

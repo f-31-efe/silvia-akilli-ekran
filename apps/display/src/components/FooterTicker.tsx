@@ -1,0 +1,83 @@
+import type { BrandingConfig, FooterTickerConfig, ThemePalette } from '@silvia/shared';
+
+interface Props {
+  footer: FooterTickerConfig;
+  branding: BrandingConfig;
+  palette: ThemePalette;
+  accent: string;
+  connected: boolean;
+  demoMode: boolean;
+}
+
+export function FooterTicker({ footer, branding, palette, accent, connected, demoMode }: Props) {
+  if (!footer.visible) return null;
+
+  const items = footer.items.length > 0 ? footer.items : [branding.schoolName];
+  const duration = Math.max(14, footer.speedSeconds || 38);
+
+  return (
+    <footer
+      className="flex shrink-0 items-center overflow-hidden"
+      style={{
+        height: `${footer.heightPx}px`,
+        backgroundColor: palette.tickerBg,
+        color: palette.tickerText,
+      }}
+    >
+      {/* Sol durum etiketi */}
+      {footer.showStatusDot && (
+        <div
+          className="silvia-ticker-label z-10 flex h-full shrink-0 items-center gap-2 border-r px-4 text-[11px] font-semibold uppercase tracking-wider"
+          style={{
+            backgroundColor: palette.tickerBg,
+            borderColor: 'rgba(255,255,255,0.12)',
+          }}
+        >
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{
+              backgroundColor: demoMode ? '#F59E0B' : connected ? '#34D399' : '#F87171',
+            }}
+          />
+          <span>{demoMode ? 'Önizleme' : connected ? 'Canlı' : 'Çevrimdışı'}</span>
+        </div>
+      )}
+
+      {/* Kayan yazı bandı */}
+      <div className="relative flex-1 overflow-hidden">
+        <div
+          className="silvia-marquee-track items-center gap-10 whitespace-nowrap text-sm font-medium"
+          style={{ animationDuration: `${duration}s` }}
+        >
+          {[0, 1].map((dup) => (
+            <div key={dup} className="flex items-center gap-10 pr-10">
+              {items.map((text, idx) => (
+                <span key={`${dup}-${idx}`} className="inline-flex items-center gap-3">
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: accent }}
+                  />
+                  <span>{text}</span>
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Sağ: Silvia Studio atfı */}
+      {footer.showDeveloperCredit && (
+        <div
+          className="z-10 flex h-full shrink-0 items-center border-l px-4 text-[11px] tracking-wide"
+          style={{
+            backgroundColor: palette.tickerBg,
+            borderColor: 'rgba(255,255,255,0.12)',
+            opacity: 1,
+          }}
+        >
+          {branding.developerName}
+        </div>
+      )}
+    </footer>
+  );
+}

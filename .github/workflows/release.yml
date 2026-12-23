@@ -1,0 +1,35 @@
+﻿name: Silvia Windows Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Bağımlılıkları yükle
+        run: npm ci
+
+      - name: Build al
+        run: npm run build
+
+      - name: Electron uygulamalarını paketle ve GitHub Releases'a yükle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npx electron-builder --config apps/admin/electron-builder.json --win --publish always
+          npx electron-builder --config apps/display/electron-builder.json --win --publish always

@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Zarif kaydırma çubukları */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.silvia-admin-sidebar {
+  background: rgba(248,250,255,.88);
+  backdrop-filter: blur(14px);
+  border-right: 1px solid rgba(148,163,184,.35);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .silvia-admin-sidebar { backdrop-filter: none; background: #f8faff; }
+}

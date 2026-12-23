@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Silvia Mobil</string>
+    <string name="title_activity_main">Silvia Mobil</string>
+    <string name="package_name">com.silviastudio.dfl.mobile</string>
+    <string name="custom_url_scheme">com.silviastudio.dfl.mobile</string>
+</resources>

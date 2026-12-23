@@ -1,0 +1,596 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Eye,
+  EyeOff,
+  ArrowUp,
+  ArrowDown,
+  Move,
+  Plus,
+  Trash2,
+  RotateCcw,
+} from 'lucide-react';
+import {
+  GRID_COLS,
+  GRID_ROWS,
+  getThemeDefinition,
+  WIDGET_CATALOG,
+  type BoardSnapshot,
+  type LayoutConfig,
+  type WidgetConfig,
+} from '@silvia/shared';
+
+interface Props {
+  snapshot: BoardSnapshot;
+  onSaveLayout: (layout: LayoutConfig) => Promise<void>;
+  onResetDefaults: () => Promise<void>;
+}
+
+type DragState = {
+  id: string;
+  mode: 'move' | 'resize';
+  startX: number;
+  startY: number;
+  origX: number;
+  origY: number;
+  origW: number;
+  origH: number;
+  cellW: number;
+  cellH: number;
+};
+
+export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults }: Props) {
+  const [layout, setLayout] = useState<LayoutConfig>(snapshot.layout);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    snapshot.layout.widgets.find((w) => w.visible)?.id ?? snapshot.layout.widgets[0]?.id ?? null
+  );
+  const [tickerDraft, setTickerDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [dragState, setDragState] = useState<DragState | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const layoutRef = useRef<LayoutConfig>(layout);
+  layoutRef.current = layout;
+
+  useEffect(() => {
+    setLayout(snapshot.layout);
+  }, [snapshot.layout]);
+
+  const theme = getThemeDefinition(snapshot.appearance.themeId);
+  const accent = snapshot.appearance.accentOverride?.trim() || theme.palette.accent;
+  const cols = layout.cols || GRID_COLS;
+  const rows = layout.rows || GRID_ROWS;
+
+  const commitLayout = async (next: LayoutConfig) => {
+    setLayout(next);
+    setSaving(true);
+    try {
+      await onSaveLayout(next);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Pointer sürükle-bırak ve boyutlandırma
+  useEffect(() => {
+    if (!dragState) return;
+
+    const onMove = (e: PointerEvent) => {
+      const dxCells = Math.round((e.clientX - dragState.startX) / dragState.cellW);
+      const dyCells = Math.round((e.clientY - dragState.startY) / dragState.cellH);
+
+      setLayout((prev) => ({
+        ...prev,
+        widgets: prev.widgets.map((w) => {
+          if (w.id !== dragState.id) return w;
+          const meta = WIDGET_CATALOG.find((m) => m.type === w.type);
+          const minW = meta?.minW ?? 2;
+          const minH = meta?.minH ?? 2;
+
+          if (dragState.mode === 'move') {
+            const nx = Math.max(0, Math.min(cols - w.w, dragState.origX + dxCells));
+            const ny = Math.max(0, Math.min(rows - w.h, dragState.origY + dyCells));
+            return { ...w, x: nx, y: ny };
+          } else {
+            const nw = Math.max(minW, Math.min(cols - w.x, dragState.origW + dxCells));
+            const nh = Math.max(minH, Math.min(rows - w.y, dragState.origH + dyCells));
+            return { ...w, w: nw, h: nh };
+          }
+        }),
+      }));
+    };
+
+    const onUp = () => {
+      setDragState(null);
+      void onSaveLayout(layoutRef.current);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, [dragState, cols, rows, onSaveLayout]);
+
+  const startDrag = (e: React.PointerEvent, w: WidgetConfig, mode: 'move' | 'resize') => {
+    e.stopPropagation();
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setSelectedId(w.id);
+    setDragState({
+      id: w.id,
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: w.x,
+      origY: w.y,
+      origW: w.w,
+      origH: w.h,
+      cellW: rect.width / cols,
+      cellH: rect.height / rows,
+    });
+  };
+
+  const updateWidget = (id: string, patch: Partial<WidgetConfig>) => {
+    const next: LayoutConfig = {
+      ...layout,
+      widgets: layout.widgets.map((w) => (w.id === id ? { ...w, ...patch } : w)),
+    };
+    void commitLayout(next);
+  };
+
+  const shiftZ = (id: string, delta: number) => {
+    const target = layout.widgets.find((w) => w.id === id);
+    if (!target) return;
+    updateWidget(id, { zIndex: Math.max(1, target.zIndex + delta) });
+  };
+
+  const selected = layout.widgets.find((w) => w.id === selectedId) ?? null;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">Görsel Düzenleyici (16:9 Tuval)</h2>
+          <p className="text-xs text-slate-500">
+            Modülleri sürükleyerek taşıyın, sağ alt köşeden boyutlandırın. Değişiklikler taslağa otomatik kaydedilir.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {saving && <span className="text-xs text-slate-500">Kaydediliyor…</span>}
+          <button
+            type="button"
+            onClick={() => void onResetDefaults()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Varsayılan Düzene Dön
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        {/* Sol/Orta: İnteraktif 12x8 Tuval */}
+        <div className="space-y-4 xl:col-span-8">
+          <div className="overflow-hidden rounded-xl border border-slate-300 bg-slate-900 p-3 shadow-sm">
+            {/* Üst bilgi çubuğu simülasyonu */}
+            {layout.header.visible && (
+              <div
+                className="mb-2 flex items-center justify-between rounded-md px-3 py-1.5 text-xs"
+                style={{
+                  backgroundColor: theme.palette.headerBg,
+                  color: theme.palette.headerText,
+                  borderBottom: `2px solid ${accent}`,
+                }}
+              >
+                <span className="font-semibold">{snapshot.branding.schoolName}</span>
+                <span className="tabular-nums opacity-80">Üst Bilgi Çubuğu · {layout.header.heightPx}px</span>
+              </div>
+            )}
+
+            {/* 12x8 Grid tuvali */}
+            <div
+              ref={canvasRef}
+              className="relative aspect-video w-full select-none rounded-md"
+              style={{
+                backgroundColor: theme.palette.bg,
+                backgroundImage:
+                  'linear-gradient(to right, rgba(100,116,139,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(100,116,139,0.18) 1px, transparent 1px)',
+                backgroundSize: `${100 / cols}% ${100 / rows}%`,
+              }}
+            >
+              {layout.widgets
+                .filter((w) => w.visible)
+                .sort((a, b) => a.zIndex - b.zIndex)
+                .map((w) => {
+                  const isSelected = w.id === selectedId;
+                  return (
+                    <div
+                      key={w.id}
+                      onPointerDown={(e) => startDrag(e, w, 'move')}
+                      className={`absolute flex flex-col justify-between overflow-hidden rounded-lg border p-2 transition-shadow cursor-grab active:cursor-grabbing ${
+                        isSelected ? 'ring-2 ring-blue-500 shadow-lg' : 'hover:border-blue-400'
+                      }`}
+                      style={{
+                        left: `${(w.x / cols) * 100}%`,
+                        top: `${(w.y / rows) * 100}%`,
+                        width: `${(w.w / cols) * 100}%`,
+                        height: `${(w.h / rows) * 100}%`,
+                        zIndex: w.zIndex + (isSelected ? 20 : 0),
+                        backgroundColor: theme.palette.surface,
+                        borderColor: isSelected ? '#2563EB' : theme.palette.borderStrong,
+                        color: theme.palette.textPrimary,
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-1">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1 text-[11px] font-bold leading-tight truncate">
+                            <Move className="h-3 w-3 shrink-0 opacity-50" />
+                            <span className="truncate">{w.title}</span>
+                          </div>
+                          <div
+                            className="mt-0.5 tabular-nums text-[9px]"
+                            style={{ color: theme.palette.textMuted }}
+                          >
+                            {w.w}×{w.h} · ({w.x},{w.y}) · z:{w.zIndex}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={() => updateWidget(w.id, { visible: false })}
+                          title="Gizle"
+                          className="rounded p-0.5 opacity-60 hover:bg-slate-200 hover:opacity-100"
+                        >
+                          <EyeOff className="h-3 w-3 text-slate-700" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span
+                          className="rounded px-1.5 py-0.5 text-[9px] font-medium"
+                          style={{ backgroundColor: theme.palette.accentSoft, color: accent }}
+                        >
+                          {WIDGET_CATALOG.find((m) => m.type === w.type)?.label}
+                        </span>
+
+                        {/* Boyutlandırma tutamacı */}
+                        <div
+                          onPointerDown={(e) => startDrag(e, w, 'resize')}
+                          title="Boyutlandırmak için sürükleyin"
+                          className="h-3.5 w-3.5 cursor-nwse-resize rounded-sm border-b-2 border-r-2 border-blue-600"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+
+            {/* Alt kayan yazı simülasyonu */}
+            {layout.footer.visible && (
+              <div
+                className="mt-2 flex items-center justify-between rounded-md px-3 py-1 text-[10px]"
+                style={{
+                  backgroundColor: theme.palette.tickerBg,
+                  color: theme.palette.tickerText,
+                }}
+              >
+                <span className="truncate">{layout.footer.items[0] || 'Kayan yazı bandı'}</span>
+                <span className="opacity-70">{layout.footer.items.length} mesaj</span>
+              </div>
+            )}
+          </div>
+
+          {/* Üst ve Alt Bilgi Çubuğu Ayarları */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-900">Üst Bilgi Çubuğu</h3>
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={layout.header.visible}
+                    onChange={(e) =>
+                      void commitLayout({
+                        ...layout,
+                        header: { ...layout.header, visible: e.target.checked },
+                      })
+                    }
+                  />
+                  Göster
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                {[
+                  ['showLogo', 'Okul Logosu'],
+                  ['showSchoolName', 'Okul Adı'],
+                  ['showClock', 'Canlı Saat'],
+                  ['showDate', 'Tarih'],
+                  ['showBellCountdown', 'Ders Geri Sayım'],
+                  ['showSubtitle', 'Alt Başlık'],
+                ].map(([key, label]) => (
+                  <label key={key} className="inline-flex items-center gap-1.5 text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(layout.header[key as keyof typeof layout.header])}
+                      onChange={(e) =>
+                        void commitLayout({
+                          ...layout,
+                          header: { ...layout.header, [key]: e.target.checked },
+                        })
+                      }
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={layout.header.subtitleText}
+                onChange={(e) =>
+                  setLayout({ ...layout, header: { ...layout.header, subtitleText: e.target.value } })
+                }
+                onBlur={() => void commitLayout(layout)}
+                placeholder="Üst çubuk alt başlığı"
+                className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs outline-none focus:border-blue-500"
+              />
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-900">Alt Kayan Yazı (Ticker)</h3>
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={layout.footer.visible}
+                    onChange={(e) =>
+                      void commitLayout({
+                        ...layout,
+                        footer: { ...layout.footer, visible: e.target.checked },
+                      })
+                    }
+                  />
+                  Göster
+                </label>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={tickerDraft}
+                  onChange={(e) => setTickerDraft(e.target.value)}
+                  placeholder="Yeni kayan yazı mesajı..."
+                  className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs outline-none focus:border-blue-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!tickerDraft.trim()) return;
+                    void commitLayout({
+                      ...layout,
+                      footer: { ...layout.footer, items: [...layout.footer.items, tickerDraft.trim()] },
+                    });
+                    setTickerDraft('');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Ekle
+                </button>
+              </div>
+              <ul className="max-h-28 space-y-1.5 overflow-y-auto pr-1">
+                {layout.footer.items.map((txt, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-center justify-between gap-2 rounded bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700"
+                  >
+                    <span className="truncate">{txt}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void commitLayout({
+                          ...layout,
+                          footer: {
+                            ...layout.footer,
+                            items: layout.footer.items.filter((_, i) => i !== idx),
+                          },
+                        })
+                      }
+                      className="text-slate-400 hover:text-red-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <label className="block text-[11px] text-slate-500">
+                Akış hızı (saniye): <strong>{layout.footer.speedSeconds}s</strong>
+                <input
+                  type="range"
+                  min={16}
+                  max={80}
+                  value={layout.footer.speedSeconds}
+                  onChange={(e) =>
+                    void commitLayout({
+                      ...layout,
+                      footer: { ...layout.footer, speedSeconds: Number(e.target.value) },
+                    })
+                  }
+                  className="mt-1 w-full"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {/* Sağ Panel: Modül Listesi + Seçili Modül Özellikleri */}
+        <div className="space-y-4 xl:col-span-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <h3 className="mb-3 text-sm font-semibold text-slate-900">Ekran Modülleri</h3>
+            <ul className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+              {layout.widgets.map((w) => {
+                const active = w.id === selectedId;
+                return (
+                  <li
+                    key={w.id}
+                    onClick={() => setSelectedId(w.id)}
+                    className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition ${
+                      active
+                        ? 'border-blue-500 bg-blue-50/70'
+                        : 'border-slate-100 bg-slate-50 hover:border-slate-200'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-slate-800">{w.title}</div>
+                      <div className="text-[10px] text-slate-500">
+                        {WIDGET_CATALOG.find((m) => m.type === w.type)?.label} · {w.w}×{w.h}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updateWidget(w.id, { visible: !w.visible });
+                      }}
+                      className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-semibold ${
+                        w.visible
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {w.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                      {w.visible ? 'Açık' : 'Gizli'}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {selected && (
+            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+              <h3 className="text-sm font-semibold text-slate-900">Seçili Modül Ayarları</h3>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">Kart Başlığı</label>
+                <input
+                  type="text"
+                  value={selected.title}
+                  onChange={(e) => updateWidget(selected.id, { title: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-4 gap-2 text-xs">
+                {(['x', 'y', 'w', 'h'] as const).map((field) => (
+                  <label key={field} className="block text-slate-500 uppercase">
+                    {field}
+                    <input
+                      type="number"
+                      min={field === 'x' || field === 'y' ? 0 : 1}
+                      max={field === 'x' || field === 'w' ? cols : rows}
+                      value={selected[field]}
+                      onChange={(e) => updateWidget(selected.id, { [field]: Number(e.target.value) })}
+                      className="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-slate-900"
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => shiftZ(selected.id, 1)}
+                  className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium hover:bg-slate-50"
+                >
+                  <ArrowUp className="h-3.5 w-3.5" /> Öne Al (z+1)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => shiftZ(selected.id, -1)}
+                  className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium hover:bg-slate-50"
+                >
+                  <ArrowDown className="h-3.5 w-3.5" /> Arkaya Al (z-1)
+                </button>
+              </div>
+
+              {selected.type !== 'photos' && selected.type !== 'videos' && <div className="space-y-2 text-xs">
+                <label className="flex items-center gap-2"><input type="checkbox" checked={selected.settings?.autoScroll !== false}
+                  onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,autoScroll:e.target.checked}})}/> Otomatik kaydırma</label>
+                <select className="w-full rounded border p-2" value={selected.settings?.scrollSpeed??'medium'}
+                  onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,scrollSpeed:e.target.value as 'slow'|'medium'|'fast'}})}>
+                  <option value="slow">Yavaş</option><option value="medium">Orta</option><option value="fast">Hızlı</option>
+                </select>
+                {selected.type==='live-schedule'&&<select className="w-full rounded border p-2" value={selected.settings?.lessonView??'grid'}
+                  onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,lessonView:e.target.value as 'grid'|'list'}})}>
+                  <option value="grid">Kart ızgara</option><option value="list">Liste (otomatik kaydırmalı)</option>
+                </select>}
+              </div>}
+              {(selected.type === 'announcements' ||
+                selected.type === 'photos' ||
+                selected.type === 'news' ||
+                selected.type === 'staff') && (
+                <label className="block text-xs text-slate-600">
+                  Geçiş süresi (saniye): <strong>{selected.settings?.intervalSeconds ?? 7}s</strong>
+                  <input
+                    type="range"
+                    min={3}
+                    max={25}
+                    value={selected.settings?.intervalSeconds ?? 7}
+                    onChange={(e) =>
+                      updateWidget(selected.id, {
+                        settings: { ...selected.settings, intervalSeconds: Number(e.target.value) },
+                      })
+                    }
+                    className="mt-1 w-full"
+                  />
+                </label>
+              )}
+
+              {selected.type === 'videos' && (
+                <div className="flex gap-4 text-xs text-slate-700">
+                  <label className="inline-flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={selected.settings?.muted ?? true}
+                      onChange={(e) =>
+                        updateWidget(selected.id, {
+                          settings: { ...selected.settings, muted: e.target.checked },
+                        })
+                      }
+                    />
+                    Sessiz Oynat
+                  </label>
+                  <label className="inline-flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={selected.settings?.loop ?? true}
+                      onChange={(e) =>
+                        updateWidget(selected.id, {
+                          settings: { ...selected.settings, loop: e.target.checked },
+                        })
+                      }
+                    />
+                    Döngü
+                  </label>
+                </div>
+              )}
+
+              {selected.type === 'dorm-menu' && (
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={selected.settings?.showCalories ?? true}
+                    onChange={(e) =>
+                      updateWidget(selected.id, {
+                        settings: { ...selected.settings, showCalories: e.target.checked },
+                      })
+                    }
+                  />
+                  Kalori bilgisini göster
+                </label>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

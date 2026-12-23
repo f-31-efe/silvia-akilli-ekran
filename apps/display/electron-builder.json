@@ -1,0 +1,33 @@
+{
+  "appId": "com.silviastudio.dfl.display",
+  "productName": "Silvia Akıllı Ekran",
+  "copyright": "Copyright © 2026 Silvia Studio",
+  "directories": {
+    "output": "release",
+    "buildResources": "build"
+  },
+  "files": [
+    "electron/**/*",
+    "dist/**/*",
+    "build/**/*"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "build/icon.ico"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Silvia Akıllı Ekran"
+  },
+  "electronVersion": "35.7.5"
+}

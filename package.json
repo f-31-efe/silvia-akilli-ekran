@@ -1,0 +1,38 @@
+{
+  "name": "silvia-akilli-ekran",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dörtyol Fen Lisesi için Silvia Studio tarafından geliştirilen yerel ağ tabanlı akıllı tahta bilgi ekranı sistemi",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm --workspace=@silvia/shared run build",
+    "build:server": "npm --workspace=@silvia/server run build && node bundle-server.mjs",
+    "build:display": "npm --workspace=@silvia/display run build",
+    "build:admin": "npm --workspace=@silvia/admin run build",
+    "build": "npm run build:shared && npm run build:server && npm run build:display && npm run build:admin",
+    "typecheck": "npm --workspace=@silvia/shared run typecheck && npm --workspace=@silvia/server run typecheck && npm --workspace=@silvia/display run typecheck && npm --workspace=@silvia/admin run typecheck",
+    "dev:server": "npm --workspace=@silvia/server run dev",
+    "dev:display": "npm --workspace=@silvia/display run dev",
+    "dev:admin": "npm --workspace=@silvia/admin run dev",
+    "start:server": "npm --workspace=@silvia/server run start",
+    "desktop:admin": "npm --workspace=@silvia/admin run electron",
+    "desktop:display": "npm --workspace=@silvia/display run electron",
+    "pack:admin": "npm run build && npm --workspace=@silvia/admin run pack:win",
+    "pack:display": "npm run build:shared && npm run build:display && npm --workspace=@silvia/display run pack:win",
+    "test": "npm run build:shared && node --test tests/special-days.test.mjs"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}

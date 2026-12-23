@@ -1,0 +1,429 @@
+import { useState } from 'react';
+import { Check, Upload } from 'lucide-react';
+import {
+  FONT_OPTIONS,
+  THEME_LIST,
+  type AppearanceConfig,
+  type BackgroundStyle,
+  type BoardSnapshot,
+  type BrandingConfig,
+  type FontFamilyId,
+  type ThemeId,
+  type SurfaceMaterial,
+} from '@silvia/shared';
+import { api, resolveAdminMediaUrl } from '../lib/api';
+import {LocalAiStatus} from '../components/LocalAiStatus';
+import { BoardPreview } from '../components/BoardPreview';
+
+interface Props {
+  snapshot: BoardSnapshot;
+  onUpdateAppearance: (patch: Partial<AppearanceConfig>) => Promise<void>;
+  onUpdateBranding: (patch: Partial<BrandingConfig>) => Promise<void>;
+  onNotify: (msg: string, isError?: boolean) => void;
+}
+
+const BG_STYLES: { id: BackgroundStyle; label: string }[] = [
+  { id: 'solid', label: 'Düz Zemin' },
+  { id: 'tinted-frame', label: 'Kurumsal Ton' },
+  { id: 'subtle-grid', label: 'İnce Izgara' },
+  { id: 'soft-dots', label: 'Hafif Nokta' },
+  { id: 'school-photo', label: 'Okul Fotoğrafı' },
+];
+
+export function AppearancePage({
+  snapshot,
+  onUpdateAppearance,
+  onUpdateBranding,
+  onNotify,
+}: Props) {
+  const { appearance, branding } = snapshot;
+  const [presetName, setPresetName] = useState('');
+  const [uploading, setUploading] = useState<'school' | 'dev' | null>(null);
+
+  const selectTheme = (themeId: ThemeId) => {
+    const t = THEME_LIST.find((x) => x.id === themeId);
+    if (!t) return;
+    void onUpdateAppearance({
+      themeId,
+      headingFont: t.defaultHeadingFont,
+      bodyFont: t.defaultBodyFont,
+      borderRadiusPx: t.defaultBorderRadius,
+      gapPx: t.defaultGap,
+      backgroundStyle: t.defaultBackgroundStyle,
+      accentOverride: undefined,
+      material: themeId.startsWith('liquid-') ? 'glass' : 'outlined',
+    });
+  };
+
+  const handleLogoUpload = async (target: 'school' | 'dev', file: File) => {
+    setUploading(target);
+    try {
+      const asset = await api.uploadMedia(file, 'logo');
+      if (target === 'school') {
+        await onUpdateBranding({ schoolLogoUrl: asset.url });
+      } else {
+        await onUpdateBranding({ developerLogoUrl: asset.url });
+      }
+      onNotify(`${target === 'school' ? 'Okul' : 'Geliştirici'} logosu güncellendi.`);
+    } catch (err) {
+      onNotify((err as Error).message, true);
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-semibold text-slate-900">Görünüm, Tema ve Marka Kimliği</h2>
+        <p className="text-xs text-slate-500">
+          Hazır temalardan birini seçin, tipografi ve boşlukları Dörtyol Fen Lisesi ekranlarına göre özelleştirin.
+        </p>
+      </div>
+
+      {/* Canlı önizleme */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <div className="xl:col-span-7 space-y-6">
+          {/* Tema galerisi */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5">
+            <h3 className="mb-4 text-sm font-semibold text-slate-900">Tema Seçenekleri</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {THEME_LIST.map((t) => {
+                const active = appearance.themeId === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => selectTheme(t.id)}
+                    className={`group flex flex-col overflow-hidden rounded-xl border text-left transition ${
+                      active
+                        ? 'border-blue-600 ring-2 ring-blue-500/20'
+                        : 'border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    {/* Mini renk şeridi */}
+                    <div
+                      className="flex h-16 items-center gap-2 p-3"
+                      style={{ backgroundColor: t.palette.bg }}
+                    >
+                      <div
+                        className="h-full w-1/3 rounded border"
+                        style={{
+                          backgroundColor: t.palette.headerBg,
+                          borderColor: t.palette.headerBorder,
+                        }}
+                      />
+                      <div
+                        className="h-full flex-1 rounded border p-2 flex flex-col justify-between"
+                        style={{
+                          backgroundColor: t.palette.surface,
+                          borderColor: t.palette.border,
+                        }}
+                      >
+                        <div className="h-1.5 w-10 rounded" style={{ backgroundColor: t.palette.accent }} />
+                        <div className="h-1.5 w-16 rounded" style={{ backgroundColor: t.palette.textMuted, opacity: 0.45 }} />
+                      </div>
+                    </div>
+                    <div className="flex items-start justify-between gap-2 bg-white p-3.5">
+                      <div>
+                        <div className="text-sm font-semibold text-slate-900">{t.name}</div>
+                        <div className="text-[11px] font-medium text-slate-500">{t.subtitle}</div>
+                        <p className="mt-1 text-[11px] text-slate-500 leading-snug">{t.description}</p>
+                      </div>
+                      {active && (
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
+                          <Check className="h-3 w-3" />
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <h3 className="text-sm font-semibold text-slate-900">Yüzey ve performans</h3>
+            <label className="block text-xs">Panel bulanıklığı · {appearance.blurPx??0}px
+              <input type="range" min={0} max={24} value={appearance.blurPx??0} className="block w-full"
+                onChange={e=>void onUpdateAppearance({blurPx:Number(e.target.value)})}/>
+            </label>
+            <label className="block text-xs">Üst ve alt bar
+              <select className="block w-full rounded border p-2" value={appearance.floatingBars?'floating':'full'}
+                onChange={e=>void onUpdateAppearance({floatingBars:e.target.value==='floating'})}>
+                <option value="full">Tam genişlik (Klasik)</option><option value="floating">Yuvarlanmış yüzen bar</option>
+              </select>
+            </label>
+            <label className="block text-xs text-slate-700">Yüzey materyali
+              <select className="mt-1 block w-full rounded-lg border p-2"
+                value={appearance.material ?? (appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined')}
+                onChange={e => void onUpdateAppearance({ material: e.target.value as SurfaceMaterial })}>
+                <option value="glass">Cam</option><option value="flat">Mat düz</option><option value="outlined">İnce çerçeveli</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={!!appearance.reducedTransparency}
+                onChange={e => void onUpdateAppearance({ reducedTransparency: e.target.checked })}/>
+              Yüksek performans / Şeffaflığı azalt
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {([['Keskin', 2], ['Dengeli', 12], ['Yuvarlak iOS', 22]] as const).map(([name, radius]) =>
+                <button key={name} type="button" className="rounded-lg border px-3 py-1.5 text-xs"
+                  onClick={() => void onUpdateAppearance({ borderRadiusPx: radius })}>{name}</button>)}
+            </div>
+            <div className="flex gap-2">
+              <button type="button" className="rounded-lg border px-3 py-1.5 text-xs" onClick={() => void onUpdateAppearance({ gapPx: 20, cardPaddingPx: 20 })}>Ferah</button>
+              <button type="button" className="rounded-lg border px-3 py-1.5 text-xs" onClick={() => void onUpdateAppearance({ gapPx: 10, cardPaddingPx: 12 })}>Kompakt</button>
+            </div>
+            <label className="block text-xs text-slate-700">Özel okul fotoğrafı
+              <input type="file" accept="image/*" className="mt-1 block text-xs" onChange={async e => {
+                const file = e.target.files?.[0]; if (!file) return;
+                try { const asset = await api.uploadMedia(file, 'image');
+                  await onUpdateAppearance({ backgroundImageUrl: asset.url, backgroundStyle: 'school-photo' });
+                } catch (err) { onNotify((err as Error).message, true); }
+              }}/>
+            </label>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+            <h3 className="text-sm font-semibold text-slate-900">Özel Temalarım</h3>
+            <div className="flex gap-2">
+              <input className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm" placeholder="Tema adı"
+                value={presetName} onChange={e => setPresetName(e.target.value)}/>
+              <button type="button" className="rounded-lg bg-slate-900 px-3 text-xs text-white" disabled={!presetName.trim()}
+                onClick={() => {
+                  const copy = { ...appearance }; delete copy.customThemes;
+                  void onUpdateAppearance({ customThemes: [...(appearance.customThemes ?? []),
+                    { id: Date.now().toString(), name: presetName.trim(), appearance: copy }] });
+                  setPresetName('');
+                }}>Kaydet</button>
+            </div>
+            {(appearance.customThemes ?? []).map(preset => <div key={preset.id} className="flex items-center gap-2">
+              <input className="min-w-0 flex-1 rounded border px-2 py-1 text-xs" value={preset.name}
+                onChange={e => void onUpdateAppearance({ customThemes: appearance.customThemes?.map(x => x.id === preset.id ? { ...x, name: e.target.value } : x) })}/>
+              <button type="button" className="text-xs" onClick={() => void onUpdateAppearance(preset.appearance)}>Uygula</button>
+              <button type="button" className="text-xs text-red-700" onClick={() => void onUpdateAppearance({ customThemes: appearance.customThemes?.filter(x => x.id !== preset.id) })}>Sil</button>
+            </div>)}
+          </div>
+          <LocalAiStatus/>
+          {/* Tipografi ve ölçü ayarları */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-5">
+            <h3 className="text-sm font-semibold text-slate-900">Tipografi ve Yerleşim Ölçüleri</h3>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block text-xs font-medium text-slate-700">
+                Başlık Yazı Tipi (Türkçe Destekli)
+                <select
+                  value={appearance.headingFont}
+                  onChange={(e) => void onUpdateAppearance({ headingFont: e.target.value as FontFamilyId })}
+                  className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+                >
+                  {FONT_OPTIONS.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.label} — {f.styleNote}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block text-xs font-medium text-slate-700">
+                Gövde Yazı Tipi
+                <select
+                  value={appearance.bodyFont}
+                  onChange={(e) => void onUpdateAppearance({ bodyFont: e.target.value as FontFamilyId })}
+                  className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+                >
+                  {FONT_OPTIONS.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block text-xs text-slate-600">
+                Köşe Yuvarlaklığı: <strong>{appearance.borderRadiusPx}px</strong>
+                <input
+                  type="range"
+                  min={0}
+                  max={24}
+                  value={appearance.borderRadiusPx}
+                  onChange={(e) => void onUpdateAppearance({ borderRadiusPx: Number(e.target.value) })}
+                  className="mt-1 w-full"
+                />
+              </label>
+              <label className="block text-xs text-slate-600">
+                Kartlar Arası Boşluk: <strong>{appearance.gapPx}px</strong>
+                <input
+                  type="range"
+                  min={6}
+                  max={28}
+                  value={appearance.gapPx}
+                  onChange={(e) => void onUpdateAppearance({ gapPx: Number(e.target.value) })}
+                  className="mt-1 w-full"
+                />
+              </label>
+              <label className="block text-xs text-slate-600">
+                Kart İç Boşluğu: <strong>{appearance.cardPaddingPx}px</strong>
+                <input
+                  type="range"
+                  min={10}
+                  max={28}
+                  value={appearance.cardPaddingPx}
+                  onChange={(e) => void onUpdateAppearance({ cardPaddingPx: Number(e.target.value) })}
+                  className="mt-1 w-full"
+                />
+              </label>
+              <label className="block text-xs text-slate-600">
+                Yazı Boyutu Ölçeği: <strong>%{Math.round(appearance.fontScale * 100)}</strong>
+                <input
+                  type="range"
+                  min={0.85}
+                  max={1.25}
+                  step={0.05}
+                  value={appearance.fontScale}
+                  onChange={(e) => void onUpdateAppearance({ fontScale: Number(e.target.value) })}
+                  className="mt-1 w-full"
+                />
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100">
+              <div>
+                <div className="text-xs font-medium text-slate-700 mb-1.5">Arka Plan Stili</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {BG_STYLES.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => void onUpdateAppearance({ backgroundStyle: s.id })}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                        appearance.backgroundStyle === s.id
+                          ? 'border-blue-600 bg-blue-50 text-blue-700'
+                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-xs font-medium text-slate-700 mb-1.5">Özel Vurgu Rengi</div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={appearance.accentOverride || '#0F2B52'}
+                    onChange={(e) => void onUpdateAppearance({ accentOverride: e.target.value })}
+                    className="h-8 w-10 cursor-pointer rounded border border-slate-200"
+                  />
+                  {appearance.accentOverride && (
+                    <button
+                      type="button"
+                      onClick={() => void onUpdateAppearance({ accentOverride: undefined })}
+                      className="text-xs text-slate-500 hover:text-slate-800 underline"
+                    >
+                      Tema Rengine Dön
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Marka & Logo Yönetimi */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <h3 className="text-sm font-semibold text-slate-900">Okul ve Geliştirici Logoları</h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-3">
+                <img
+                  src={resolveAdminMediaUrl(branding.schoolLogoUrl)}
+                  alt="Okul logosu"
+                  className="h-14 w-14 rounded-full object-cover bg-white ring-1 ring-slate-200"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-slate-800">Dörtyol Fen Lisesi Logosu</div>
+                  <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50">
+                    <Upload className="h-3 w-3" />
+                    {uploading === 'school' ? 'Yükleniyor…' : 'Logo Yükle'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void handleLogoUpload('school', f);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-3">
+                <img
+                  src={resolveAdminMediaUrl(branding.developerLogoUrl)}
+                  alt="Silvia Studio logosu"
+                  className="h-14 w-14 rounded-lg object-contain bg-[#050D20] p-1"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-slate-800">Silvia Studio Logosu</div>
+                  <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50">
+                    <Upload className="h-3 w-3" />
+                    {uploading === 'dev' ? 'Yükleniyor…' : 'Logo Yükle'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void handleLogoUpload('dev', f);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-medium text-slate-600">
+                Okul Adı
+                <input
+                  type="text"
+                  value={branding.schoolName}
+                  onChange={(e) => void onUpdateBranding({ schoolName: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm outline-none focus:border-blue-500"
+                />
+              </label>
+              <label className="block text-xs font-medium text-slate-600">
+                Açılış Sahnesi Süresi (ms)
+                <input
+                  type="number"
+                  min={2000}
+                  max={4500}
+                  step={100}
+                  value={appearance.splashDurationMs}
+                  onChange={(e) =>
+                    void onUpdateAppearance({ splashDurationMs: Number(e.target.value) })
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm outline-none focus:border-blue-500"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {/* Sağ: Sticky Canlı Önizleme */}
+        <div className="xl:col-span-5">
+          <div className="sticky top-6 rounded-xl border border-slate-200 bg-white p-4">
+            <h3 className="mb-3 text-sm font-semibold text-slate-900">Canlı Tema Önizlemesi</h3>
+            <BoardPreview snapshot={snapshot} />
+            <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
+              Türkçe karakter testi: <strong>Dörtyol Fen Lisesi · ğ ü ş ı İ ö ç Ğ Ü Ş Ö Ç</strong>. Tüm temalar yüksek kontrast ve koridor mesafesinden okunabilirlik gözetilerek tasarlanmıştır.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,176 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-heading: 'Source Serif 4', Georgia, serif;
+  --font-body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-scale: 1;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+/* Kayan alt yazı (ticker) - 60fps transform animasyonu */
+@keyframes silvia-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.silvia-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation-name: silvia-marquee;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* Yumuşak kart/slayt geçişleri */
+@keyframes silvia-fade-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.silvia-fade-in {
+  animation: silvia-fade-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes silvia-slide-in {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.silvia-slide-in {
+  animation: silvia-slide-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Açılış sahnesi (Splash Screen) animasyonları */
+@keyframes splash-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes splash-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.splash-logo-anim {
+  animation: splash-rise 850ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.splash-text-anim {
+  animation: splash-rise 850ms cubic-bezier(0.16, 1, 0.3, 1) 240ms both;
+}
+
+.splash-bar-anim {
+  transform-origin: left center;
+  animation: splash-progress linear both;
+}
+
+/* Kaydırma çubuklarını gizle (kiosk) */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Arka plan doku varyantları */
+.bg-pattern-subtle-grid {
+  background-image: linear-gradient(to right, var(--silvia-pattern-color) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--silvia-pattern-color) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.bg-pattern-soft-dots {
+  background-image: radial-gradient(var(--silvia-pattern-color) 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+
+/* 4K ve büyük ekranlarda okunabilir tablo rakamları */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* Marka görselinin kenarlarını açılış zeminiyle birleştirir. */
+.splash-brand-image {
+  mix-blend-mode: screen;
+  mask-image: radial-gradient(ellipse at center, #000 48%, rgba(0,0,0,.92) 59%, transparent 76%);
+}
+
+[data-glass="on"] > header, [data-glass="on"] > footer {
+  backdrop-filter: blur(16px);
+  border-color: color-mix(in srgb, var(--silvia-border) 65%, transparent);
+  background-color: color-mix(in srgb, var(--silvia-header-bg) 82%, transparent) !important;
+}
+[data-glass="on"] > footer {
+  background-color: color-mix(in srgb, var(--silvia-ticker-bg) 85%, transparent) !important;
+}
+[data-material="flat"] main section { border-color: transparent !important; box-shadow: none !important; }
+[data-material="glass"] main section { box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+@media (prefers-reduced-motion: reduce) {
+  .silvia-fade-in,.silvia-slide-in,.splash-logo-anim,.splash-text-anim { animation-duration: .01ms !important; }
+}
+
+.auto-scroll-viewport {height:100%;min-height:0;overflow:hidden;scrollbar-width:none}
+.auto-scroll-content {min-height:100%;display:flow-root}
+.auto-scroll-content > div {height:auto!important;overflow:visible!important}
+.auto-scroll-content .overflow-hidden {overflow:visible!important}
+.auto-scroll-content .h-full {height:auto!important}
+[data-floating="on"] > header,[data-floating="on"] > footer {
+ margin:8px 14px; border-radius:var(--silvia-radius,16px); overflow:hidden;
+}
+[data-blur="on"] > header,[data-blur="on"] > footer {
+ backdrop-filter:blur(var(--silvia-blur));
+}
+[data-blur="on"] main > section {
+ background-color:color-mix(in srgb,var(--silvia-surface) 90%,transparent)!important;
+ backdrop-filter:blur(var(--silvia-blur));
+}
+.silvia-ticker-label {position:relative;z-index:2;isolation:isolate;opacity:1!important}
+
+.auto-scroll-content .flex-1 {flex:0 0 auto!important}
