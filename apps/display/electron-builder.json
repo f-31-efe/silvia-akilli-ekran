@@ -27,7 +27,8 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "Sılvıa Ekran"
+    "shortcutName": "Sılvıa Ekran",
+    "artifactName": "Silvia-Akilli-Ekran-Setup-${version}.${ext}"
   },
   "electronVersion": "35.7.5",
   "publish": [
@@ -38,5 +39,5 @@
       "releaseType": "release"
     }
   ],
-  "artifactName": "Sılvıa-Ekran-Setup-${version}.${ext}"
+  "artifactName": "Silvia-Akilli-Ekran-Setup-${version}.${ext}"
 }

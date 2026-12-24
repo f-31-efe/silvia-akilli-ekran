@@ -45,7 +45,8 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "Sılvıa Yönetim Paneli"
+    "shortcutName": "Sılvıa Yönetim Paneli",
+    "artifactName": "Silvia-Yonetim-Paneli-Setup-${version}.${ext}"
   },
   "electronVersion": "35.7.5",
   "publish": [
@@ -56,5 +57,5 @@
       "releaseType": "release"
     }
   ],
-  "artifactName": "Sılvıa-Yonetim-Paneli-Setup-${version}.${ext}"
+  "artifactName": "Silvia-Yonetim-Paneli-Setup-${version}.${ext}"
 }

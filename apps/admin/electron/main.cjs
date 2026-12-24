@@ -100,7 +100,7 @@ function showUpdateProgressWindow(version, percent, text) {
     <head>
       <meta charset="utf-8" />
       <style>
-        body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:#0F172A; color:#F8FAFC; padding:22px 24px; }
+        body { margin:0; overflow:hidden; font-family: system-ui, -apple-system, sans-serif; background:#0F172A; color:#F8FAFC; padding:22px 24px; }
         h3 { margin:0 0 6px; font-size:16px; font-weight:600; }
         p { margin:0 0 16px; font-size:13px; color:#94A3B8; }
         .bar { width:100%; height:10px; background:#1E293B; border-radius:999px; overflow:hidden; }
