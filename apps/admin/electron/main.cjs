@@ -3,6 +3,7 @@
 // - Terminal penceresi açmadan arka planda gömülü yerel sunucuyu otomatik başlatır
 // - Sistem tepsisine (System Tray) küçülür; pencere kapatılsa bile yayın ve sunucu devam eder
 // - Tek örnek kilidi (Single Instance Lock)
+// - GitHub Releases otomatik güncelleme (electron-updater, yalnızca paketlenmiş sürümde)
 const { app, BrowserWindow, Tray, Menu, shell, nativeImage, dialog } = require('electron');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
@@ -17,6 +18,8 @@ let mainWindow = null;
 let tray = null;
 let serverProc = null;
 let isQuitting = false;
+let autoUpdaterRef = null;
+let updateTimer = null;
 
 // Tek örnek kilidi
 const gotLock = app.requestSingleInstanceLock();
@@ -119,11 +122,92 @@ async function ensureServerRunning() {
   await waitForServer(15000);
 }
 
+function initAutoUpdater(win) {
+  if (!app.isPackaged) {
+    return;
+  }
+  try {
+    const { autoUpdater } = require('electron-updater');
+    autoUpdaterRef = autoUpdater;
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+
+    autoUpdater.on('update-available', (info) => {
+      if (tray && process.platform === 'win32') {
+        tray.displayBalloon({
+          title: 'Yeni Güncelleme Bulundu',
+          content: `Silvia Yönetim Paneli v${info.version} arka planda indiriliyor...`,
+        });
+      }
+      win?.webContents.send('update:status', { status: 'available', version: info.version });
+    });
+
+    autoUpdater.on('update-downloaded', async (info) => {
+      win?.webContents.send('update:status', { status: 'downloaded', version: info.version });
+      const result = await dialog.showMessageBox(win, {
+        type: 'info',
+        title: 'Güncelleme Hazır',
+        message: `Silvia Yönetim Paneli v${info.version} indirildi.`,
+        detail: 'Değişikliklerin geçerli olması için uygulama yeniden başlatılsın mı?',
+        buttons: ['Şimdi Kur ve Yeniden Başlat', 'Sonra'],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      if (result.response === 0) {
+        isQuitting = true;
+        autoUpdater.quitAndInstall();
+      }
+    });
+
+    autoUpdater.on('error', (err) => {
+      console.warn('Güncelleme kontrolü başarısız:', err?.message);
+      win?.webContents.send('update:status', { status: 'error', message: err?.message });
+    });
+
+    // Açılışta ve 6 saatte bir sessizce kontrol et
+    autoUpdater.checkForUpdates().catch(() => {});
+    updateTimer = setInterval(() => {
+      autoUpdater.checkForUpdates().catch(() => {});
+    }, 6 * 60 * 60 * 1000);
+  } catch (err) {
+    console.warn('electron-updater yüklenemedi:', err?.message);
+  }
+}
+
+async function manualCheckForUpdates() {
+  if (!app.isPackaged || !autoUpdaterRef) {
+    dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Güncelleme Kontrolü',
+      message: `Mevcut sürüm: v${app.getVersion()}`,
+      detail: 'Otomatik güncelleme yalnızca kurulu (.exe) sürümde çalışır.',
+    });
+    return;
+  }
+  try {
+    const result = await autoUpdaterRef.checkForUpdates();
+    if (!result || !result.updateInfo || result.updateInfo.version === app.getVersion()) {
+      dialog.showMessageBox(mainWindow, {
+        type: 'info',
+        title: 'Güncelsiniz',
+        message: `Silvia Yönetim Paneli güncel (v${app.getVersion()}).`,
+      });
+    }
+  } catch (err) {
+    dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      title: 'Kontrol Başarısız',
+      message: 'Güncelleme sunucusuna şu anda ulaşılamıyor.',
+      detail: err?.message || 'İnternet bağlantınızı kontrol edip tekrar deneyin.',
+    });
+  }
+}
+
 function createTray() {
   const iconPath = getIconPath();
   const img = iconPath ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
   tray = new Tray(img);
-  tray.setToolTip('Silvia Yönetim Paneli · Dörtyol Fen Lisesi');
+  tray.setToolTip(`Silvia Yönetim Paneli v${app.getVersion()} · Dörtyol Fen Lisesi`);
 
   const menu = Menu.buildFromTemplate([
     {
@@ -142,6 +226,11 @@ function createTray() {
     {
       label: 'Veri ve Medya Klasörünü Aç',
       click: () => shell.openPath(path.join(app.getPath('userData'), 'silvia-data')),
+    },
+    { type: 'separator' },
+    {
+      label: `Güncellemeleri Kontrol Et (v${app.getVersion()})`,
+      click: () => manualCheckForUpdates(),
     },
     { type: 'separator' },
     {
@@ -179,7 +268,12 @@ function createWindow() {
     },
   });
 
+  mainWindow.setMenu(null);
   mainWindow.loadURL(process.env.SILVIA_ADMIN_URL || ADMIN_URL);
+
+  mainWindow.webContents.once('did-finish-load', () => {
+    initAutoUpdater(mainWindow);
+  });
 
   // Pencere kapatıldığında sistem tepsisine küçült; yayın devam etsin
   mainWindow.on('close', (e) => {
@@ -216,6 +310,10 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  if (updateTimer) {
+    clearInterval(updateTimer);
+    updateTimer = null;
+  }
   if (serverProc) {
     try {
       serverProc.kill();
