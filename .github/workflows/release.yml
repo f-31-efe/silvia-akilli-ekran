@@ -27,21 +27,23 @@ jobs:
       - name: Build al
         run: npm run build
 
-      - name: Silvia Yönetim Paneli paketle ve yayınla
+      - name: Silvia Yönetim Paneli paketle
         working-directory: apps/admin
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --config electron-builder.json --win --publish always
+        run: npx electron-builder --config electron-builder.json --win --publish never
 
       - name: Silvia Akıllı Ekran paketle
         working-directory: apps/display
         run: npx electron-builder --config electron-builder.json --win --publish never
 
-      - name: Akıllı Ekran kurulumunu aynı yayına ekle ve yayınla
+      - name: Her iki kurulumu tek Published sürüm olarak yayınla
         uses: softprops/action-gh-release@v2
         with:
           draft: false
           prerelease: false
+          generate_release_notes: true
           files: |
+            apps/admin/release/*.exe
+            apps/admin/release/*.blockmap
+            apps/admin/release/latest.yml
             apps/display/release/*.exe
             apps/display/release/*.blockmap
