@@ -257,6 +257,7 @@ function initAutoUpdater(win) {
 
     autoUpdater.on('error', (err) => {
       closeUpdateProgressWindow();
+      dialog.showErrorBox('G?ncelleme Hatas?', String(err?.message || err));
       console.warn('Güncelleme kontrolü başarısız:', err?.message);
       win?.webContents.send('update:status', { status: 'error', message: err?.message });
     });

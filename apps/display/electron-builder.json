@@ -37,5 +37,6 @@
       "repo": "silvia-akilli-ekran",
       "releaseType": "release"
     }
-  ]
+  ],
+  "artifactName": "Silvia-Akilli-Ekran-Setup-${version}.${ext}"
 }

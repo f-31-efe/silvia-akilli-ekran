@@ -55,5 +55,6 @@
       "repo": "silvia-akilli-ekran",
       "releaseType": "release"
     }
-  ]
+  ],
+  "artifactName": "Silvia-Yonetim-Paneli-Setup-${version}.${ext}"
 }
