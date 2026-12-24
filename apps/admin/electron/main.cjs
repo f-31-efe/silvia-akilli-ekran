@@ -2,8 +2,8 @@
 // Özellikler:
 // - Terminal penceresi açmadan arka planda gömülü yerel sunucuyu otomatik başlatır
 // - Sistem tepsisine (System Tray) küçülür; pencere kapatılsa bile yayın ve sunucu devam eder
-// - Tek örnek kilidi (Single Instance Lock)
-// - GitHub Releases otomatik güncelleme (electron-updater, yalnızca paketlenmiş sürümde)
+// - Windows açılışında otomatik başlatma (kapatılıp açılabilir)
+// - GitHub Releases otomatik güncelleme + bildirim ve indirme ilerleme penceresi
 const { app, BrowserWindow, Tray, Menu, shell, nativeImage, dialog } = require('electron');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
@@ -15,6 +15,7 @@ const ADMIN_URL = `http://127.0.0.1:${PORT}/admin`;
 const DISPLAY_URL = `http://127.0.0.1:${PORT}/display`;
 
 let mainWindow = null;
+let updateWindow = null;
 let tray = null;
 let serverProc = null;
 let isQuitting = false;
@@ -44,11 +45,95 @@ function getIconPath() {
   return candidates.find((p) => fs.existsSync(p));
 }
 
+function getAutoStart() {
+  try {
+    return app.getLoginItemSettings().openAtLogin;
+  } catch {
+    return false;
+  }
+}
+
+function setAutoStart(enabled) {
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: Boolean(enabled),
+      path: process.execPath,
+    });
+    return app.getLoginItemSettings().openAtLogin;
+  } catch {
+    return false;
+  }
+}
+
+function showUpdateProgressWindow(version, percent, text) {
+  const pct = Math.max(0, Math.min(100, Math.round(percent || 0)));
+  const safeText = String(text || `v${version} indiriliyor...`)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  if (!updateWindow || updateWindow.isDestroyed()) {
+    updateWindow = new BrowserWindow({
+      width: 420,
+      height: 170,
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      alwaysOnTop: true,
+      title: 'Silvia Güncelleme',
+      icon: getIconPath(),
+      backgroundColor: '#0F172A',
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+      },
+    });
+    updateWindow.setMenu(null);
+    updateWindow.on('closed', () => {
+      updateWindow = null;
+    });
+  }
+
+  const html = `<!doctype html>
+  <html lang="tr">
+    <head>
+      <meta charset="utf-8" />
+      <style>
+        body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:#0F172A; color:#F8FAFC; padding:22px 24px; }
+        h3 { margin:0 0 6px; font-size:16px; font-weight:600; }
+        p { margin:0 0 16px; font-size:13px; color:#94A3B8; }
+        .bar { width:100%; height:10px; background:#1E293B; border-radius:999px; overflow:hidden; }
+        .fill { height:100%; width:${pct}%; background:linear-gradient(90deg,#38BDF8,#2563EB); transition:width .25s ease; }
+        .pct { margin-top:8px; text-align:right; font-size:12px; color:#CBD5E1; font-variant-numeric:tabular-nums; }
+      </style>
+    </head>
+    <body>
+      <h3>Silvia Yönetim Paneli Güncelleniyor</h3>
+      <p>${safeText}</p>
+      <div class="bar"><div class="fill"></div></div>
+      <div class="pct">%${pct}</div>
+    </body>
+  </html>`;
+
+  updateWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.setProgressBar(pct / 100);
+  }
+}
+
+function closeUpdateProgressWindow() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.setProgressBar(-1);
+  }
+  if (updateWindow && !updateWindow.isDestroyed()) {
+    updateWindow.close();
+    updateWindow = null;
+  }
+}
+
 function resolveServerEntry() {
-  // Paketlenmiş (electron-builder extraResources) yolu
   const packagedEntry = path.join(process.resourcesPath, 'server', 'dist', 'index.js');
   if (fs.existsSync(packagedEntry)) return packagedEntry;
-  // Geliştirme / monorepo yolu
   const devEntry = path.resolve(__dirname, '..', '..', 'server', 'dist', 'index.js');
   if (fs.existsSync(devEntry)) return devEntry;
   return null;
@@ -84,7 +169,6 @@ function waitForServer(timeoutMs = 15000) {
 }
 
 async function ensureServerRunning() {
-  // Zaten çalışıyorsa yeniden başlatma
   try {
     await waitForServer(800);
     return;
@@ -102,7 +186,6 @@ async function ensureServerRunning() {
   fs.mkdirSync(dataDir, { recursive: true });
   fs.mkdirSync(uploadsDir, { recursive: true });
 
-  // Terminal açmadan Electron'ın kendi Node runtime'ı ile arka planda çalıştır
   serverProc = spawn(process.execPath, [entry], {
     env: {
       ...process.env,
@@ -132,39 +215,51 @@ function initAutoUpdater(win) {
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
 
+    let latestVersion = '';
+
     autoUpdater.on('update-available', (info) => {
+      latestVersion = info.version;
       if (tray && process.platform === 'win32') {
         tray.displayBalloon({
           title: 'Yeni Güncelleme Bulundu',
-          content: `Silvia Yönetim Paneli v${info.version} arka planda indiriliyor...`,
+          content: `Silvia Yönetim Paneli v${info.version} indiriliyor...`,
         });
       }
+      showUpdateProgressWindow(info.version, 0, `Yeni sürüm (v${info.version}) bulundu, indirme başlıyor...`);
       win?.webContents.send('update:status', { status: 'available', version: info.version });
     });
 
-    autoUpdater.on('update-downloaded', async (info) => {
+    autoUpdater.on('download-progress', (progress) => {
+      const pct = progress?.percent || 0;
+      const mbDone = ((progress?.transferred || 0) / 1048576).toFixed(1);
+      const mbTotal = ((progress?.total || 0) / 1048576).toFixed(1);
+      showUpdateProgressWindow(
+        latestVersion,
+        pct,
+        `İndiriliyor: ${mbDone} MB / ${mbTotal} MB`
+      );
+      win?.webContents.send('update:status', { status: 'downloading', version: latestVersion, percent: pct });
+    });
+
+    autoUpdater.on('update-downloaded', (info) => {
+      showUpdateProgressWindow(
+        info.version,
+        100,
+        `v${info.version} hazır! Otomatik kuruluyor ve yeniden başlatılıyor...`
+      );
       win?.webContents.send('update:status', { status: 'downloaded', version: info.version });
-      const result = await dialog.showMessageBox(win, {
-        type: 'info',
-        title: 'Güncelleme Hazır',
-        message: `Silvia Yönetim Paneli v${info.version} indirildi.`,
-        detail: 'Değişikliklerin geçerli olması için uygulama yeniden başlatılsın mı?',
-        buttons: ['Şimdi Kur ve Yeniden Başlat', 'Sonra'],
-        defaultId: 0,
-        cancelId: 1,
-      });
-      if (result.response === 0) {
+      setTimeout(() => {
         isQuitting = true;
-        autoUpdater.quitAndInstall();
-      }
+        autoUpdater.quitAndInstall(true, true);
+      }, 2200);
     });
 
     autoUpdater.on('error', (err) => {
+      closeUpdateProgressWindow();
       console.warn('Güncelleme kontrolü başarısız:', err?.message);
       win?.webContents.send('update:status', { status: 'error', message: err?.message });
     });
 
-    // Açılışta ve 6 saatte bir sessizce kontrol et
     autoUpdater.checkForUpdates().catch(() => {});
     updateTimer = setInterval(() => {
       autoUpdater.checkForUpdates().catch(() => {});
@@ -229,6 +324,14 @@ function createTray() {
     },
     { type: 'separator' },
     {
+      label: 'Windows Açılışında Otomatik Başlat',
+      type: 'checkbox',
+      checked: getAutoStart(),
+      click: (menuItem) => {
+        setAutoStart(menuItem.checked);
+      },
+    },
+    {
       label: `Güncellemeleri Kontrol Et (v${app.getVersion()})`,
       click: () => manualCheckForUpdates(),
     },
@@ -275,7 +378,6 @@ function createWindow() {
     initAutoUpdater(mainWindow);
   });
 
-  // Pencere kapatıldığında sistem tepsisine küçült; yayın devam etsin
   mainWindow.on('close', (e) => {
     if (!isQuitting) {
       e.preventDefault();
@@ -314,6 +416,7 @@ app.on('before-quit', () => {
     clearInterval(updateTimer);
     updateTimer = null;
   }
+  closeUpdateProgressWindow();
   if (serverProc) {
     try {
       serverProc.kill();

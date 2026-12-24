@@ -18,7 +18,7 @@ jobs:
       - name: Node.js kur
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Bağımlılıkları yükle
@@ -27,9 +27,14 @@ jobs:
       - name: Build al
         run: npm run build
 
-      - name: Electron uygulamalarını paketle ve GitHub Releases'a yükle
+      - name: Silvia Yönetim Paneli paketle ve yayınla
+        working-directory: apps/admin
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          npx electron-builder --config apps/admin/electron-builder.json --win --publish always
-          npx electron-builder --config apps/display/electron-builder.json --win --publish always
+        run: npx electron-builder --config electron-builder.json --win --publish always
+
+      - name: Silvia Akıllı Ekran paketle ve yayınla
+        working-directory: apps/display
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --config electron-builder.json --win --publish always
