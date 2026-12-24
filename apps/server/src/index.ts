@@ -91,7 +91,7 @@ app.get('/', (_req, res) => {
   res.json({
     service: 'Silvia Akıllı Ekran Yerel Sunucusu',
     school: 'Dörtyol Fen Lisesi',
-    developer: 'Silvia Studio',
+    developer: 'S?lv?a Stud?o',
     api: '/api/server-info',
   });
 });
@@ -99,7 +99,7 @@ app.get('/', (_req, res) => {
 server.listen(PORT, HOST, () => {
   const ips = getLanAddresses();
   console.log('────────────────────────────────────────────────────────');
-  console.log('  Silvia Akıllı Ekran · Yerel Ağ Sunucusu (Silvia Studio)');
+  console.log('  Silvia Akıllı Ekran · Yerel Ağ Sunucusu (S?lv?a Stud?o)');
   console.log('  Dörtyol Fen Lisesi');
   console.log('────────────────────────────────────────────────────────');
   console.log(`  Yerel:  http://localhost:${PORT}`);

@@ -65,7 +65,7 @@ export function FooterTicker({ footer, branding, palette, accent, connected, dem
         </div>
       </div>
 
-      {/* Sağ: Silvia Studio atfı */}
+      {/* Sağ: S?lv?a Stud?o atfı */}
       {footer.showDeveloperCredit && (
         <div
           className="z-10 flex h-full shrink-0 items-center border-l px-4 text-[11px] tracking-wide"

@@ -1,6 +1,6 @@
 # Gizlilik Politikası
 
-Taslak • Silvia Studio / Dörtyol Fen Lisesi
+Taslak • S?lv?a Stud?o / Dörtyol Fen Lisesi
 
 Bu metin okulun yayın sistemi için hazırlanmıştır. Veri sorumlusu, iletişim kanalı ve saklama süreleri okul yönetimince kullanımdan önce belirlenmelidir.
 

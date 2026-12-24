@@ -1,7 +1,7 @@
 {
   "appId": "com.silviastudio.dfl.display",
   "productName": "Silvia Akıllı Ekran",
-  "copyright": "Copyright © 2026 Silvia Studio",
+  "copyright": "Copyright © 2026 S?lv?a Stud?o",
   "directories": {
     "output": "release",
     "buildResources": "build"

@@ -13,9 +13,9 @@ export const DEFAULT_BRANDING: BrandingConfig = {
   schoolShortName: 'DFL',
   schoolSubtitle: 'T.C. Millî Eğitim Bakanlığı · Hatay / Dörtyol',
   schoolLogoUrl: '/branding/dortyol-fen-lisesi-logo.jpg',
-  developerName: 'Silvia Studio',
+  developerName: 'S?lv?a Stud?o',
   developerLogoUrl: '/branding/silvia-studio-logo.png',
-  developerTagline: 'Created by Silvia Studio',
+  developerTagline: 'Created by S?lv?a Stud?o',
 };
 
 export const DEFAULT_APPEARANCE: AppearanceConfig = {

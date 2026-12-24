@@ -1,6 +1,6 @@
 # Silvia Akıllı Ekran & Yönetim Paneli
 
-**Dörtyol Fen Lisesi** için **Silvia Studio** tarafından geliştirilen, yerel ağ (Wi-Fi / LAN) öncelikli, düşük kaynak tüketimli, çevrimdışı destekli ve masaüstü **Electron (`.exe`)** kurulumuna hazır akıllı tahta bilgilendirme (digital signage) sistemi.
+**Dörtyol Fen Lisesi** için **S?lv?a Stud?o** tarafından geliştirilen, yerel ağ (Wi-Fi / LAN) öncelikli, düşük kaynak tüketimli, çevrimdışı destekli ve masaüstü **Electron (`.exe`)** kurulumuna hazır akıllı tahta bilgilendirme (digital signage) sistemi.
 
 ## İçerik ve Mimari
 
@@ -13,7 +13,7 @@ silvia-akilli-ekran/
 ```
 
 ### Özellik Özeti
-- **Açılış Sahnesi:** Şeffaf arka planlı *Silvia Studio* logosu ve *"CREATED BY SILVIA STUDIO"* atfı ile 2.8 saniyelik sinematik açılış, ardından Dörtyol Fen Lisesi ana ekranına yumuşak geçiş.
+- **Açılış Sahnesi:** Şeffaf arka planlı *S?lv?a Stud?o* logosu ve *"CREATED BY SILVIA STUDIO"* atfı ile 2.8 saniyelik sinematik açılış, ardından Dörtyol Fen Lisesi ana ekranına yumuşak geçiş.
 - **11 Modül:** Duyurular, Resimler (sürükle-bırak sıralama & başlık/açıklama düzenleme & slayt süresi), Videolar (MP4/WebM), Okul Haberleri, Anlık Ders Programı (zil saatine göre otomatik), Nöbetçi Öğretmenler, Öğretmenler / Kadro, Akademik ve Etkinlik Takvimi, Pansiyon Yemek Listesi, Pansiyon Nöbetçileri ve Üst/Alt Bilgi Çubuğu (saat, tarih, ders/teneffüs geri sayımı ve kayan yazı).
 - **4 Özgün Tema:** *Klasik Akademik*, *Modern Aydınlık*, *Koyu Kurumsal*, *Sıcak Kampüs* + Türkçe karakter tam destekli 6 yazı tipi seçeneği.
 - **Taslak → Yayınla & Geri Alma:** Tüm değişiklikler önce taslağa kaydedilir, canlı önizlemede kontrol edilir ve **"Ekranlara Yayınla"** butonuyla anında tüm bağlı akıllı tahtalara iletilir.
@@ -105,7 +105,7 @@ npm run pack:display
 
 ---
 
-*Dörtyol Fen Lisesi için **Silvia Studio** tarafından geliştirilmiştir.*
+*Dörtyol Fen Lisesi için **S?lv?a Stud?o** tarafından geliştirilmiştir.*
 
 
 ## Devralma ve paketleme notları

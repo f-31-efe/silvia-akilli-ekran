@@ -1,4 +1,4 @@
-// Electron Masaüstü Kiosk Uygulaması — Silvia Akıllı Ekran (Dörtyol Fen Lisesi · Silvia Studio)
+// Electron Masaüstü Kiosk Uygulaması — Silvia Akıllı Ekran (Dörtyol Fen Lisesi · S?lv?a Stud?o)
 // Özellikler:
 // - Doğrudan çerçevesiz tam ekran kiosk modunda açılır
 // - Ekran açıkken bilgisayarın uyku / ekran koruyucuya geçmesini engeller (powerSaveBlocker)

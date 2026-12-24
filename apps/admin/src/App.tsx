@@ -375,7 +375,7 @@ export default function App() {
           </div>
         </nav>
 
-        {/* Alt bilgi - Silvia Studio atfı */}
+        {/* Alt bilgi - S?lv?a Stud?o atfı */}
         <div className="border-t border-slate-200 px-4 py-3 flex items-center gap-2.5">
           <img
             src={resolveAdminMediaUrl(snapshot.branding.developerLogoUrl)}

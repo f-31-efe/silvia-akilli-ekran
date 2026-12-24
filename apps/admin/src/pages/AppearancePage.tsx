@@ -381,11 +381,11 @@ export function AppearancePage({
               <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-3">
                 <img
                   src={resolveAdminMediaUrl(branding.developerLogoUrl)}
-                  alt="Silvia Studio logosu"
+                  alt="S?lv?a Stud?o logosu"
                   className="h-14 w-14 rounded-lg object-contain bg-[#050D20] p-1"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold text-slate-800">Silvia Studio Logosu</div>
+                  <div className="text-xs font-semibold text-slate-800">S?lv?a Stud?o Logosu</div>
                   <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50">
                     <Upload className="h-3 w-3" />
                     {uploading === 'dev' ? 'Yükleniyor…' : 'Logo Yükle'}

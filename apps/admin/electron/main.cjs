@@ -1,4 +1,4 @@
-// Electron Masaüstü Uygulaması — Silvia Yönetim Paneli (Dörtyol Fen Lisesi · Silvia Studio)
+// Electron Masaüstü Uygulaması — Silvia Yönetim Paneli (Dörtyol Fen Lisesi · S?lv?a Stud?o)
 // Özellikler:
 // - Terminal penceresi açmadan arka planda gömülü yerel sunucuyu otomatik başlatır
 // - Sistem tepsisine (System Tray) küçülür; pencere kapatılsa bile yayın ve sunucu devam eder
