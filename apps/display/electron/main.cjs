@@ -56,6 +56,7 @@ function showUpdateProgressWindow(version, percent, text) {
       webPreferences: {
         nodeIntegration: false,
         contextIsolation: true,
+      devTools: !app.isPackaged,
       },
     });
     updateWindow.setMenu(null);
@@ -216,6 +217,21 @@ function createWindow() {
   });
 
   mainWindow.setMenu(null);
+
+  if (app.isPackaged) {
+    mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    mainWindow.webContents.on('will-navigate', (event, url) => {
+      const allowed = url.startsWith('http://127.0.0.1') || url.startsWith('http://localhost') || url.startsWith('file://');
+      if (!allowed) event.preventDefault();
+    });
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+      const key = (input.key || '').toLowerCase();
+      if (key === 'f12' || (input.control && input.shift && key === 'i')) {
+        event.preventDefault();
+      }
+    });
+  }
+
   const targetUrl = process.env.SILVIA_DISPLAY_URL;
   if (targetUrl) {
     mainWindow.loadURL(targetUrl);

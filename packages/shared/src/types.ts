@@ -278,6 +278,7 @@ export interface LayoutPreset {
   id: string; name: string; layout: LayoutConfig; appearance: Omit<AppearanceConfig, 'presets'>;
 }
 export interface AppearanceConfig {
+  hideEmptyWidgets?: boolean;
   blurPx?: number;
   floatingBars?: boolean;
   presets?: LayoutPreset[];
@@ -514,6 +515,8 @@ export interface ServerInfo {
   publishedVersion: number;
   publishedAt: string;
   hasUnpublishedChanges: boolean;
+  dataDir?: string;
+  uploadsDir?: string;
 }
 
 export interface ToastCommandPayload {

@@ -47,5 +47,12 @@
     "createStartMenuShortcut": true,
     "shortcutName": "Silvia Yönetim Paneli"
   },
-  "electronVersion": "35.7.5"
+  "electronVersion": "35.7.5",
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "f-31-efe",
+      "repo": "silvia-akilli-ekran"
+    }
+  ]
 }

@@ -1,5 +1,8 @@
 import {SmartData} from '../components/SmartData';
+import {QuickPasteDialog} from '../components/QuickPasteDialog';
+import {parseFlexibleDate} from '@silvia/shared';
 import { useState } from 'react';
+import {Inbox} from 'lucide-react';
 import {
   Plus,
   Trash2,
@@ -68,6 +71,7 @@ const META: Record<ContentTabKey, { title: string; subtitle: string }> = {
 
 export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveLayout, onNotify }: Props) {
   const [busy, setBusy] = useState(false);
+  const [quickPaste,setQuickPaste]=useState(false);
   const [dragPhotoId, setDragPhotoId] = useState<string | null>(null);
   const [editingPhotoId, setEditingPhotoId] = useState<string | null>(null);
   const [editPhotoTitle, setEditPhotoTitle] = useState('');
@@ -168,16 +172,38 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
   };
 
   const info = META[activeTab];
+  const sectionMap:Record<ContentTabKey,keyof ContentData>={announcements:'announcements',photos:'photos',
+    videos:'videos',news:'news',schedule:'lessons',duty:'dutyTeachers',staff:'staff',calendar:'calendarEvents',
+    'dorm-menu':'dormMenus','dorm-duty':'dormDuties'};
+  const excelTabs:ContentTabKey[]=['schedule','duty','dorm-menu','dorm-duty','calendar','staff'];
 
   return (
-    <div className="space-y-6">
+    <div id="content-editor" className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">{info.title}</h2>
           <p className="text-xs text-slate-500">{info.subtitle}</p>
         </div>
+        {(['announcements','duty','dorm-menu','calendar'] as ContentTabKey[]).includes(activeTab)&&
+          <button className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800" onClick={()=>setQuickPaste(true)}>Metin Yapıştırarak Ekle</button>}
       </div>
 
+        {content[sectionMap[activeTab]].length===0 && <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <Inbox className="h-6 w-6 text-slate-500"/>
+          <h3 className="mt-2 font-semibold">Henüz kayıt yok</h3>
+          <p className="text-sm text-slate-500">Bu bölümün ilk okul kaydını ekleyebilirsiniz.</p>
+          <div className="mt-3 flex gap-3 text-sm">
+            <button className="rounded bg-slate-900 px-3 py-2 text-white" onClick={()=>{
+              const root=document.getElementById('content-editor');
+              const input=root?.querySelector<HTMLElement>('form input, input[type=file], form textarea');
+              input?.scrollIntoView({block:'center'});input?.focus();
+            }}>İlk Kaydı Ekle</button>
+            {excelTabs.includes(activeTab)&&<button className="rounded border px-3 py-2" onClick={()=>{
+              const d=document.querySelector<HTMLDetailsElement>('#content-editor details');
+              if(d){d.open=true;d.scrollIntoView({block:'center'})}
+            }}>Excel'den Aktar</button>}
+          </div>
+        </section>}
       {/* 1. DUYURULAR */}
         {(['schedule','duty','dorm-menu','dorm-duty','calendar','staff'] as ContentTabKey[]).includes(activeTab) && (
           <details className="rounded-xl border border-slate-200 bg-white p-4">
@@ -310,6 +336,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                     <p className="mt-1 text-xs text-slate-600">{a.body}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
+                    <button type="button" onClick={() => void onSaveSection('announcements',[...content.announcements,{...a,id:generateId('ann'),title:a.title+' (kopya)',date:getIsoDateString()}])} className="rounded border px-2 py-1 text-[11px]">Çoğalt</button>
                     <button
                       type="button"
                       onClick={() =>
@@ -1608,6 +1635,13 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
           </div>
         </div>
       )}
+      {quickPaste&&<QuickPasteDialog title={info.title} example="Duyuruda her satır bir başlık; | işaretinden sonrası açıklama. Nöbette Alan | Öğretmen. Takvimde GG.AA.YYYY | Başlık. Yemekte her satır bir yemek." onClose={()=>setQuickPaste(false)} onAdd={async lines=>{
+        if(activeTab==='announcements') await onSaveSection('announcements',[...content.announcements,...lines.map(line=>{const [title,...body]=line.split('|');return {id:generateId('ann'),title:title.trim(),body:body.join('|').trim(),priority:'normal' as const,category:'Genel',date:getIsoDateString(),active:true}})]);
+        else if(activeTab==='duty') await onSaveSection('dutyTeachers',[...content.dutyTeachers,...lines.map(line=>{const [area,teacher]=line.split('|');if(!teacher?.trim())throw Error('Her nöbet satırını Alan | Öğretmen biçiminde yazın.');return {id:generateId('duty'),day:dutyDay,area:area.trim(),teacher:teacher.trim(),timeRange:'08:00 – 15:40'}})]);
+        else if(activeTab==='dorm-menu') await onSaveSection('dormMenus',[...content.dormMenus,{id:generateId('menu'),date:getIsoDateString(),dayOfWeek:menuDay,lunch:lines.flatMap(x=>x.split(/[,;]/).map(s=>s.trim()).filter(Boolean))}]);
+        else if(activeTab==='calendar') await onSaveSection('calendarEvents',[...content.calendarEvents,...lines.map(line=>{const [dateText,...title]=line.split('|');const date=parseFlexibleDate(dateText.trim());if(!date||!title.join('|').trim())throw Error('Takvim satırı GG.AA.YYYY | Başlık biçiminde olmalı.');return {id:generateId('event'),date,title:title.join('|').trim(),type:'etkinlik' as const}})]);
+        onNotify('Yapıştırılan kayıtlar taslağa eklendi.');
+      }}/>}
     </div>
   );
 }

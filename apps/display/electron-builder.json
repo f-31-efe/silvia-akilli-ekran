@@ -29,5 +29,12 @@
     "createStartMenuShortcut": true,
     "shortcutName": "Silvia Akıllı Ekran"
   },
-  "electronVersion": "35.7.5"
+  "electronVersion": "35.7.5",
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "f-31-efe",
+      "repo": "silvia-akilli-ekran"
+    }
+  ]
 }

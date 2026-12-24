@@ -1,5 +1,6 @@
 import {memo, type ReactNode} from 'react';
 import {AutoScroll} from './AutoScroll';
+import {hasWidgetContent} from '@silvia/shared';
 import {
   Bell,
   BookOpen,
@@ -222,7 +223,8 @@ function WidgetCardView({
         className="min-h-0 flex-1 overflow-hidden"
         style={{ padding: isMedia ? `${Math.max(6, Math.round(paddingPx * 0.5))}px` : `${paddingPx}px` }}
       >
-        {isMedia ? renderContent() : <AutoScroll enabled={widget.settings?.autoScroll !== false}
+        {!hasWidgetContent(widget.type,content) ? <div className="flex h-full items-center justify-center text-center text-sm"
+          style={{color:palette.textMuted}}>Bu modül için henüz içerik eklenmedi.</div> : isMedia ? renderContent() : <AutoScroll enabled={widget.settings?.autoScroll !== false}
           speed={widget.settings?.scrollSpeed}>{renderContent()}</AutoScroll>}
       </div>
     </section>

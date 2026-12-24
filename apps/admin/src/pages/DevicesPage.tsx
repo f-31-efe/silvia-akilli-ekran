@@ -1,3 +1,4 @@
+import {HelpTip} from '../components/HelpTip';
 import { useState } from 'react';
 import {
   Monitor,
@@ -108,7 +109,7 @@ export function DevicesPage({ devices, pendingPairings, onRefresh, onNotify }: P
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Cihaz Yönetimi ve Yerel Ağ Eşleme</h2>
+        <h2 className="text-lg font-semibold text-slate-900">Cihaz Yönetimi ve Yerel Ağ Eşleme <HelpTip text="Tahtada görünen 6 haneli kodu girin. İki cihaz aynı yerel ağda olmalıdır."/></h2>
         <p className="text-xs text-slate-500">
           Akıllı tahta ilk açıldığında gösterdiği 6 haneli kodu girerek güvenli şekilde eşleyin.
         </p>

@@ -63,6 +63,8 @@ export const api = {
       `/api/draft/content/${section}`,
       { method: 'PUT', body: JSON.stringify(items) }
     ),
+  clearContent: () => requestJson<{ok:boolean;snapshot:BoardSnapshot;hasUnpublishedChanges:boolean}>(
+    '/api/draft/clear-content',{method:'POST'}),
   resetDraft: () =>
     requestJson<{ ok: boolean; snapshot: BoardSnapshot; hasUnpublishedChanges: boolean }>(
       '/api/draft/reset',

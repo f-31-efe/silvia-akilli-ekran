@@ -13,10 +13,12 @@ import {
 } from '@silvia/shared';
 import { api, resolveAdminMediaUrl } from '../lib/api';
 import {LocalAiStatus} from '../components/LocalAiStatus';
+import {HelpTip} from '../components/HelpTip';
 import { BoardPreview } from '../components/BoardPreview';
 
 interface Props {
   snapshot: BoardSnapshot;
+  onClearContent:()=>Promise<void>;
   onUpdateAppearance: (patch: Partial<AppearanceConfig>) => Promise<void>;
   onUpdateBranding: (patch: Partial<BrandingConfig>) => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
@@ -32,10 +34,14 @@ const BG_STYLES: { id: BackgroundStyle; label: string }[] = [
 
 export function AppearancePage({
   snapshot,
+  onClearContent,
   onUpdateAppearance,
   onUpdateBranding,
   onNotify,
 }: Props) {
+  const clearContent=async()=>{
+    if(window.confirm('Taslak içeriklerin tamamı ve kayan yazılar silinsin mi? Yayın ve geçmiş korunur.')) await onClearContent();
+  };
   const { appearance, branding } = snapshot;
   const [presetName, setPresetName] = useState('');
   const [uploading, setUploading] = useState<'school' | 'dev' | null>(null);
@@ -74,6 +80,17 @@ export function AppearancePage({
 
   return (
     <div className="space-y-6">
+      <section className="rounded-xl border bg-white p-4 space-y-3">
+        <button className="rounded border px-3 py-2 text-sm" onClick={()=>window.dispatchEvent(new Event('silvia:open-guide'))}>Karşılama Rehberini Tekrar Aç</button>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={appearance.hideEmptyWidgets??false}
+            onChange={e=>void onUpdateAppearance({hideEmptyWidgets:e.target.checked})}/>
+          Boş modülleri ekranda otomatik gizle <HelpTip text="İçerik girilmemiş kartları ekrandan kaldırır. Yeni içerik ekleyince kart yeniden görünür."/>
+        </label>
+        <button className="rounded border border-red-300 px-3 py-2 text-sm text-red-700" onClick={()=>void clearContent()}>
+          Tüm İçerikleri Temizle
+        </button>
+      </section>
       <div>
         <h2 className="text-lg font-semibold text-slate-900">Görünüm, Tema ve Marka Kimliği</h2>
         <p className="text-xs text-slate-500">
@@ -144,11 +161,11 @@ export function AppearancePage({
 
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
             <h3 className="text-sm font-semibold text-slate-900">Yüzey ve performans</h3>
-            <label className="block text-xs">Panel bulanıklığı · {appearance.blurPx??0}px
+            <label className="block text-xs">Panel bulanıklığı <HelpTip text="Kartların arkasındaki bulanıklığı ayarlar. Düşük güçlü tahtalarda sıfırlayabilirsiniz."/> · {appearance.blurPx??0}px
               <input type="range" min={0} max={24} value={appearance.blurPx??0} className="block w-full"
                 onChange={e=>void onUpdateAppearance({blurPx:Number(e.target.value)})}/>
             </label>
-            <label className="block text-xs">Üst ve alt bar
+            <label className="block text-xs">Üst ve alt bar <HelpTip text="Barı tam genişlikte veya kenarlardan boşluklu yuvarlak gösterir."/>
               <select className="block w-full rounded border p-2" value={appearance.floatingBars?'floating':'full'}
                 onChange={e=>void onUpdateAppearance({floatingBars:e.target.value==='floating'})}>
                 <option value="full">Tam genişlik (Klasik)</option><option value="floating">Yuvarlanmış yüzen bar</option>

@@ -1,5 +1,6 @@
 import {SPECIAL_DAYS,type SpecialDayConfig,type SpecialDayTemplate} from '@silvia/shared';
 import {useState} from 'react';
+import {HelpTip} from '../components/HelpTip';
 import {api} from '../lib/api';
 export function SpecialDaysPage({config,onSave,onPublish,onNotify}:{config?:SpecialDayConfig;onSave:(c:SpecialDayConfig)=>Promise<void>;onPublish:(c:SpecialDayConfig)=>Promise<void>;onNotify:(s:string,e?:boolean)=>void}){
  const [c,set]=useState<SpecialDayConfig>(config??{mode:'off',selectedId:'cumhuriyet',enabledIds:[],presentation:'banner',custom:[]});
@@ -25,7 +26,7 @@ export function SpecialDaysPage({config,onSave,onPublish,onNotify}:{config?:Spec
    <label className="text-sm">Geri sayım saati<input type="time" className="block rounded border p-2" value={selected.countdownTime??''} onChange={e=>update({countdownTime:e.target.value})}/></label>
    <label className="text-sm">Görsel yükle<input type="file" accept="image/*" className="block" onChange={e=>{const f=e.target.files?.[0];if(f)void image(f)}}/></label>
    <label className="text-sm">Video yükle<input type="file" accept="video/*" className="block" onChange={e=>{const f=e.target.files?.[0];if(f)void video(f)}}/></label>
-   <label className="text-sm"><input type="checkbox" checked={c.enabledIds.includes(selected.id)} onChange={e=>set({...c,enabledIds:e.target.checked?[...c.enabledIds,selected.id]:c.enabledIds.filter(id=>id!==selected.id)})}/> Bu günü otomatik etkinleştir</label>
+   <label className="text-sm"><input type="checkbox" checked={c.enabledIds.includes(selected.id)} onChange={e=>set({...c,enabledIds:e.target.checked?[...c.enabledIds,selected.id]:c.enabledIds.filter(id=>id!==selected.id)})}/> Bu günü otomatik etkinleştir <HelpTip text="Seçili özel gün kendi tarihinde otomatik gösterilir."/></label>
    <button className="rounded border px-3 py-2 text-sm" onClick={()=>setPreview(!preview)}>Önizleme</button>
    {preview&&<div className="aspect-video rounded-2xl p-8 flex flex-col justify-center text-center" style={{background:selected.bg,color:selected.ink,borderTop:'5px solid '+selected.accent}}>
     <h3 className="text-2xl font-semibold">{selected.title}</h3><p>{selected.quote}</p><p className="whitespace-pre-line">{selected.program}</p>

@@ -1,3 +1,4 @@
+import {createEmptyContent} from '@silvia/shared';
 import {localAiRouter} from './localAi.js';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -62,7 +63,8 @@ export function createApiRouter(
   hub: RealtimeHub,
   uploadsDir: string,
   port: number,
-  startedAtMs: number
+  startedAtMs: number,
+  dataDir = path.join(process.cwd(),'apps','server','data')
 ) {
   const router = express.Router();
   router.use('/local-ai', localAiRouter());
@@ -105,7 +107,9 @@ export function createApiRouter(
       lanAddresses,
       primaryUrl: `http://${primaryHost}:${port}`,
       displayUrlHint: `http://${primaryHost}:${port}/display`,
-      version: '1.0.0',
+      version: process.env.npm_package_version || '1.0.0',
+      dataDir,
+      uploadsDir,
       uptimeSeconds: Math.floor((Date.now() - startedAtMs) / 1000),
       draftVersion: store.getDraft().version,
       publishedVersion: store.getPublished().version,
@@ -184,6 +188,13 @@ export function createApiRouter(
       count: draft.content[section].length,
       hasUnpublishedChanges: store.hasUnpublishedChanges(),
     });
+  });
+
+  router.post('/draft/clear-content', (_req: Request, res: Response) => {
+    const draft=store.updateDraft(d=>({...d,content:createEmptyContent(),
+      layout:{...d.layout,footer:{...d.layout.footer,items:[]}}}));
+    hub.broadcastDraftStatus();
+    res.json({ok:true,snapshot:draft,hasUnpublishedChanges:store.hasUnpublishedChanges()});
   });
 
   router.post('/draft/reset', (_req: Request, res: Response) => {

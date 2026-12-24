@@ -1,3 +1,5 @@
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,6 +23,20 @@ const DATA_DIR = process.env.SILVIA_DATA_DIR ?? path.join(APP_ROOT, 'data');
 const UPLOADS_DIR = process.env.SILVIA_UPLOADS_DIR ?? path.join(APP_ROOT, 'uploads');
 
 const app = express();
+
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
+app.use('/api', rateLimit({
+  windowMs: 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: '?ok fazla istek g?nderildi. L?tfen k?sa s?re sonra tekrar deneyin.' },
+}));
+
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
@@ -42,7 +58,7 @@ const hub = new RealtimeHub(io, store);
 const startedAtMs = Date.now();
 const stopDiscovery = startDiscoveryResponder(PORT);
 
-app.use('/api', createApiRouter(store, hub, UPLOADS_DIR, PORT, startedAtMs));
+app.use('/api', createApiRouter(store, hub, UPLOADS_DIR, PORT, startedAtMs, DATA_DIR));
 
 // Üretim derlemeleri mevcutsa tek sunucudan da servis edilebilir
 const resolveUiDist = (name: 'admin' | 'display') => {

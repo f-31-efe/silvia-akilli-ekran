@@ -15,7 +15,7 @@ import {
   saveStoredAuth,
   setServerUrl as persistServerUrl,
 } from './lib/storage';
-import {activeSpecialDay} from '@silvia/shared';
+import {activeSpecialDay,hasWidgetContent} from '@silvia/shared';
 import {SpecialDayScreen} from './components/SpecialDayScreen';
 import { resolveAppearanceStyle } from './lib/themeVars';
 import { SplashScreen } from './components/SplashScreen';
@@ -43,6 +43,8 @@ export default function App() {
   const [draftUrl, setDraftUrl] = useState(serverUrl);
   const [cursorHidden, setCursorHidden] = useState(false);
   const [autoStart, setAutoStart] = useState(false);
+  const [autoStartBusy,setAutoStartBusy]=useState(false);
+  const [autoStartError,setAutoStartError]=useState('');
   const [searchingServer, setSearchingServer] = useState(false);
   const cornerClicksRef = useRef<{ count: number; lastTs: number }>({ count: 0, lastTs: 0 });
 
@@ -99,7 +101,6 @@ export default function App() {
   useEffect(() => {
     const desktop = window.silviaDesktop;
     if (!desktop) return;
-    void desktop.getAutoStart().then((v) => setAutoStart(Boolean(v)));
     const offSettings = desktop.onOpenSettings(() => {
       setDraftUrl(serverUrl);
       setMenuOpen(true);
@@ -115,6 +116,15 @@ export default function App() {
       offDiscovered();
     };
   }, [serverUrl]);
+
+  useEffect(()=>{
+    const desktop=window.silviaDesktop;if(!menuOpen||!desktop)return;
+    let active=true;setAutoStartBusy(true);setAutoStartError('');
+    desktop.getAutoStart().then(v=>{if(active)setAutoStart(Boolean(v))})
+      .catch(()=>{if(active)setAutoStartError('Başlangıç ayarı okunamadı.')})
+      .finally(()=>{if(active)setAutoStartBusy(false)});
+    return()=>{active=false};
+  },[menuOpen]);
 
   const handleCornerTap = () => {
     const nowTs = Date.now();
@@ -322,9 +332,9 @@ export default function App() {
   const visibleWidgets = useMemo(
     () =>
       snapshot.layout.widgets
-        .filter((w) => w.visible)
+        .filter((w) => w.visible && (!snapshot.appearance.hideEmptyWidgets || hasWidgetContent(w.type,snapshot.content)))
         .sort((a, b) => a.zIndex - b.zIndex),
-    [snapshot.layout.widgets]
+    [snapshot.layout.widgets,snapshot.appearance.hideEmptyWidgets,snapshot.content]
   );
 
   const showBoard = isPaired || demoMode;
@@ -548,14 +558,24 @@ export default function App() {
                   <input
                     type="checkbox"
                     checked={autoStart}
+                    disabled={autoStartBusy}
                     onChange={async (e) => {
-                      const next = await window.silviaDesktop!.setAutoStart(e.target.checked);
-                      setAutoStart(next);
+                      const requested=e.target.checked;
+                      setAutoStartBusy(true);setAutoStartError('');
+                      try {
+                        await window.silviaDesktop!.setAutoStart(requested);
+                        const actual=await window.silviaDesktop!.getAutoStart();
+                        setAutoStart(Boolean(actual));
+                        if(Boolean(actual)!==requested)throw new Error('Windows ayarı doğrulanamadı.');
+                      } catch {
+                        setAutoStartError('Windows başlangıç ayarı değiştirilemedi. Uygulamayı kurulu EXE üzerinden açıp yeniden deneyin.');
+                      } finally {setAutoStartBusy(false)}
                     }}
                     className="h-4 w-4 accent-amber-500"
                   />
                 </label>
               )}
+              {window.silviaDesktop&&autoStartError&&<p role="alert" className="text-xs text-amber-300">{autoStartError}</p>}
               <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-400 space-y-1">
                 <div>Durum: <strong className="text-slate-200">{connected ? 'Bağlı' : 'Çevrimdışı'}</strong></div>
                 <div>Cihaz: <strong className="text-slate-200">{pairedName || (demoMode ? 'Örnek Mod' : 'Eşlenmemiş')}</strong></div>

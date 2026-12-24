@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import {
   LayoutDashboard,
@@ -31,15 +31,30 @@ import type {
   PendingPairing,
   ServerInfo,
 } from '@silvia/shared';
+import {inspectLayout} from '@silvia/shared';
+import {WelcomeGuide} from './components/WelcomeGuide';
+
+import {HelpTip} from './components/HelpTip';
 import { api, resolveAdminMediaUrl, type PublishHistorySummary } from './lib/api';
-import { OverviewPage } from './pages/OverviewPage';
-import { LayoutBuilderPage } from './pages/LayoutBuilderPage';
-import {SpecialDaysPage} from './pages/SpecialDaysPage';
+import type {ContentTabKey} from './pages/ContentPage';
+const HowToUsePage=lazy(()=>import('./pages/HowToUsePage').then(m=>({default:m.HowToUsePage})));
+const OverviewPage=lazy(()=>import('./pages/OverviewPage').then(m=>({default:m.OverviewPage})));
+const LayoutBuilderPage=lazy(()=>import('./pages/LayoutBuilderPage').then(m=>({default:m.LayoutBuilderPage})));
+const SpecialDaysPage=lazy(()=>import('./pages/SpecialDaysPage').then(m=>({default:m.SpecialDaysPage})));
+const AppearancePage=lazy(()=>import('./pages/AppearancePage').then(m=>({default:m.AppearancePage})));
+const DevicesPage=lazy(()=>import('./pages/DevicesPage').then(m=>({default:m.DevicesPage})));
+const ContentPage=lazy(()=>import('./pages/ContentPage').then(m=>({default:m.ContentPage})));
+const aboutModule=()=>import('./pages/HistoryAndAboutPage');
+const AboutPage=lazy(()=>aboutModule().then(m=>({default:m.AboutPage})));
+const HistoryPage=lazy(()=>aboutModule().then(m=>({default:m.HistoryPage})));
+
+
+
 import {PresetManager} from './components/PresetManager';
-import { AppearancePage } from './pages/AppearancePage';
-import { DevicesPage } from './pages/DevicesPage';
-import { ContentPage, type ContentTabKey } from './pages/ContentPage';
-import { AboutPage, HistoryPage } from './pages/HistoryAndAboutPage';
+
+
+
+
 
 type MainTab =
   | 'overview'
@@ -49,6 +64,7 @@ type MainTab =
   | 'devices'
   | 'history'
   | 'about'
+  | 'how-to'
   | `content:${ContentTabKey}`;
 
 const NAV_MAIN: { id: MainTab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -58,6 +74,7 @@ const NAV_MAIN: { id: MainTab; label: string; icon: typeof LayoutDashboard }[] =
   { id: 'special-days', label: 'Milli Bayramlar & Özel Günler', icon: CalendarDays },
   { id: 'devices', label: 'Cihazlar & Eşleme', icon: Monitor },
   { id: 'history', label: 'Yayın Geçmişi', icon: History },
+  { id: 'how-to', label: 'Nasıl Kullanılır?', icon: Info },
 ];
 
 const NAV_CONTENT: { id: ContentTabKey; label: string; icon: typeof Bell }[] = [
@@ -83,6 +100,8 @@ export default function App() {
   const [hasUnpublished, setHasUnpublished] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [showWelcome,setShowWelcome]=useState(()=>localStorage.getItem('silvia-welcome-dismissed')!=='yes');
+  useEffect(()=>{const open=()=>setShowWelcome(true);window.addEventListener('silvia:open-guide',open);return()=>window.removeEventListener('silvia:open-guide',open)},[]);
   const [notice, setNotice] = useState<{ msg: string; isError?: boolean } | null>(null);
 
   const notify = useCallback((msg: string, isError = false) => {
@@ -138,6 +157,11 @@ export default function App() {
   }, []);
 
   const handlePublish = async () => {
+    if(snapshot) {
+      const issues=inspectLayout(snapshot.layout);
+      if((issues.overlapping.length||issues.outside.length) &&
+        !window.confirm('Düzen çakışması veya taşma var. Yine de yayınlansın mı? Önce düzenleyicide otomatik düzeltebilirsiniz.')) return;
+    }
     setPublishing(true);
     try {
       const res = await api.publish('Yönetim panelinden yayınlandı');
@@ -382,7 +406,7 @@ export default function App() {
             </span>
             {hasUnpublished ? (
               <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
-                Yayınlanmamış taslak değişikliği var
+                Yayınlanmamış taslak değişikliği var <HelpTip text="Değişiklikler henüz tahtalara gitmedi. Ekranlara Yayınla düğmesi taslağı gönderir."/>
               </span>
             ) : (
               <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
@@ -404,13 +428,15 @@ export default function App() {
 
         {/* Sayfa Gövdesi */}
         <main className="flex-1 p-6 max-w-[1600px] w-full mx-auto">
-            {(tab==='layout'||tab==='appearance')&&<div className="mb-5"><PresetManager snapshot={snapshot}
+          <Suspense fallback={<div role="status" className="rounded-xl border bg-white p-6 text-sm text-slate-600">Sayfa yükleniyor…</div>}>
+            {(tab==='layout'||tab==='appearance')&&<div id="saved-presets" className="mb-5"><PresetManager snapshot={snapshot}
               onSave={presets=>void handleUpdateAppearance({presets})}
               onApply={preset=>void (async()=>{try{
                 await api.updateLayout(preset.layout);
                 await api.updateAppearance({...preset.appearance,presets:snapshot.appearance.presets});
                 await loadAll();notify('Şablon taslağa uygulandı.');
               }catch(e){notify(String(e),true)}})()}/></div>}
+          {tab === 'how-to' && <HowToUsePage go={t=>setTab(t as MainTab)}/> }
           {tab === 'overview' && (
             <OverviewPage
               snapshot={snapshot}
@@ -426,11 +452,15 @@ export default function App() {
             <LayoutBuilderPage
               snapshot={snapshot}
               onSaveLayout={handleSaveLayout}
-              onResetDefaults={handleResetDefaults}
+              onResetDefaults={handleResetDefaults} onPublish={()=>void handlePublish()}
             />
           )}
           {tab === 'appearance' && (
             <AppearancePage
+              onClearContent={async()=>{try{
+                const r=await api.clearContent();setSnapshot(r.snapshot);setHasUnpublished(r.hasUnpublishedChanges);
+                notify('Taslak içerikler temizlendi. Ekranlara yansıtmak için yayınlayın.');
+              }catch(e){notify(String(e),true)}}}
               snapshot={snapshot}
               onUpdateAppearance={handleUpdateAppearance}
               onUpdateBranding={handleUpdateBranding}
@@ -461,7 +491,7 @@ export default function App() {
               onBackupRestored={() => void loadAll()}
             />
           )}
-          {tab === 'about' && <AboutPage branding={snapshot.branding} />}
+          {tab === 'about' && <AboutPage branding={snapshot.branding} info={serverInfo} deviceCount={devices.filter(d=>d.online).length} />}
           {tab.startsWith('content:') && (
             <ContentPage
               activeTab={tab.replace('content:', '') as ContentTabKey}
@@ -473,10 +503,12 @@ export default function App() {
               onNotify={notify}
             />
           )}
+          </Suspense>
         </main>
       </div>
 
       {/* Bildirim Toast */}
+      {showWelcome&&<WelcomeGuide onClose={()=>setShowWelcome(false)}/> }
       {notice && (
         <div className="fixed bottom-5 right-5 z-50">
           <div

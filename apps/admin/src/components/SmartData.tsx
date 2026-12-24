@@ -1,5 +1,6 @@
 import {useMemo,useState} from 'react';
-import {ALL_DAYS_TR,DAY_LABELS_TR,getIsoDateString,type ContentData,type DayOfWeek} from '@silvia/shared';
+import {HelpTip} from './HelpTip';
+import {parseFlexibleDate,inferDateOrder,type DateOrder,ALL_DAYS_TR,DAY_LABELS_TR,getIsoDateString,type ContentData,type DayOfWeek} from '@silvia/shared';
 
 type Target = 'dormMenus'|'dutyTeachers'|'dormDuties'|'lessons'|'calendarEvents'|'staff';
 type Row = Record<string,string>;
@@ -16,17 +17,12 @@ const fields:Record<Target,Field[]>={
  staff:[{key:'name',label:'Ad soyad',aliases:['ad soyad','isim','ad','name'],required:true},{key:'role',label:'Görev',aliases:['gorev','role']},{key:'branch',label:'Branş',aliases:['brans','alan','branch']}]};
 const names:Record<Target,string>={dormMenus:'Pansiyon yemek listesi',dutyTeachers:'Nöbetçi öğretmenler',dormDuties:'Pansiyon nöbetçileri',lessons:'Ders programı',calendarEvents:'Akademik takvim',staff:'Öğretmen kadrosu'};
 const norm=(s:string)=>s.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
-function parseDate(s:string):string {
- if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
- const m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
- return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):'';
-}
 function parseDay(s:string):DayOfWeek|undefined {
  return ALL_DAYS_TR.find(d=>norm(d)===norm(s)||norm(DAY_LABELS_TR[d])===norm(s));
 }
 function id(){return 'row-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9)}
-function convert(target:Target,r:Row,index:number):Record<string,unknown>{
- const d=parseDate(r.date||''), dayValue=parseDay(r.day||'') || (d?ALL_DAYS_TR[(new Date(d+'T12:00:00').getDay()+6)%7]:undefined);
+function convert(target:Target,r:Row,index:number,order:DateOrder):Record<string,unknown>{
+ const d=parseFlexibleDate(r.date||'',order), dayValue=parseDay(r.day||'') || (d?ALL_DAYS_TR[(new Date(d+'T12:00:00').getDay()+6)%7]:undefined);
  const base={id:r.__id||id()};
  switch(target){
  case 'dormMenus': return {...base,date:d,dayOfWeek:dayValue,lunch:(r.lunch||'').split(/[,|]/).map(s=>s.trim()).filter(Boolean),lunchCalories:Number(r.lunchCalories)||undefined};
@@ -44,6 +40,8 @@ export function SmartData({content,onSave,onNotify,initialTarget='dormMenus'}:{i
  const [headers,setHeaders]=useState<string[]>([]),[raw,setRaw]=useState<string[][]>([]),[mapping,setMapping]=useState<Record<string,number>>({});
  const [overwrite,setOverwrite]=useState(false),[model,setModel]=useState(''),[models,setModels]=useState<string[]>([]),[aiStatus,setAiStatus]=useState('Kontrol edilmedi');
  const [weekends,setWeekends]=useState(false);
+ const [dateOrder,setDateOrder]=useState<'auto'|DateOrder>('auto');
+ const [errors,setErrors]=useState<{row?:number;field?:string;message:string}[]>([]);
  const fs=fields[target];
  const weekly=['dutyTeachers','dormDuties','lessons'].includes(target);
  const dates=useMemo(()=>{
@@ -72,19 +70,37 @@ export function SmartData({content,onSave,onNotify,initialTarget='dormMenus'}:{i
   setRows(a);
  }
  const shown=rows.length?rows: mode==='grid'?grid():[];
- function setCell(i:number,k:string,v:string){const next=shown.map(r=>({...r}));next[i][k]=v;setRows(next)}
- function changeTarget(t:Target){setTarget(t);setRows([]);setHeaders([]);setRaw([]);setMapping({})}
+ function setCell(i:number,k:string,v:string){setErrors([]);const next=shown.map(r=>({...r}));next[i][k]=v;setRows(next)}
+ function changeTarget(t:Target){setErrors([]);setTarget(t);setRows([]);setHeaders([]);setRaw([]);setMapping({})}
  function validate(r:Row){return fs.filter(f=>f.required&&!r[f.key]?.trim()).map(f=>f.key)}
  async function save(){
-  const valid=shown.filter(r=>fs.some(f=>!['date','day'].includes(f.key)&&r[f.key]?.trim()));
-  if(!valid.length||valid.some(r=>validate(r).length||(target==='calendarEvents'||target==='dormMenus')&&!parseDate(r.date||''))){onNotify('Eksik zorunlu alanları ve tarihleri düzeltin.',true);return}
-  const added=valid.map(convert.bind(null,target)) as unknown as ContentData[Target];
+  const order=dateOrder==='auto'?inferDateOrder(shown.map(r=>r.date||'')):dateOrder;
+  const entries=shown.map((r,i)=>({r,i})).filter(({r})=>fs.some(f=>!['date','day'].includes(f.key)&&r[f.key]?.trim()));
+  const problems:{row?:number;field?:string;message:string}[]=[];
+  if(!entries.length)problems.push({message:'Kaydedilecek kayıt yok. En az bir satıra içerik girin veya Excel sütunlarını eşleştirin.'});
+  for(const {r,i} of entries){
+   for(const key of validate(r)){
+    const label=fs.find(f=>f.key===key)?.label||key;
+    problems.push({row:i,field:key,message:label+' alanı zorunlu. Bu hücreyi doldurun.'});
+   }
+   if((target==='calendarEvents'||target==='dormMenus')&&!parseFlexibleDate(r.date||'',order))
+    problems.push({row:i,field:'date',message:r.date?'Tarih geçersiz ('+r.date+'). Örnek: 14 12 2026 veya 2026-12-14.':'Tarih eksik. Örnek: 14 12 2026.'});
+   if(r.day&&!parseDay(r.day))problems.push({row:i,field:'day',message:'Gün tanınmadı ('+r.day+'). Örnek: Pazartesi.'});
+   if(target==='lessons'&&r.period&&(!Number.isInteger(Number(r.period))||Number(r.period)<1))
+    problems.push({row:i,field:'period',message:'Ders no pozitif bir tam sayı olmalı.'});
+   if(target==='dormMenus'&&r.lunchCalories&&(!Number.isFinite(Number(r.lunchCalories))||Number(r.lunchCalories)<0))
+    problems.push({row:i,field:'lunchCalories',message:'Öğle kcal boş bırakılabilir veya sıfırdan büyük bir sayı olmalı.'});
+  }
+  if(problems.length){setErrors(problems);onNotify(problems.length+' hata var. Ayrıntılar tablonun üstünde.',true);return}
+  setErrors([]);
+  const valid=entries.map(x=>x.r);
+  const added=valid.map((r,i)=>convert(target,r,i,order)) as unknown as ContentData[Target];
   const old=content[target] as unknown as Record<string,unknown>[];
   const key=(x:Record<string,unknown>)=>{const {id:unused,...rest}=x;return JSON.stringify(rest)};
   const incoming=added as unknown as Record<string,unknown>[];
   const merged=overwrite?added:[...old.map(o=>incoming.find(n=>n.id===o.id)??o),
    ...incoming.filter(n=>!old.some(o=>o.id===n.id||key(o)===key(n)))] as unknown as ContentData[Target];
-  try{await onSave(target,merged);onNotify('Toplu kayıt taslağa eklendi.');setRows([])}catch(e){onNotify(String(e),true)}
+  try{await onSave(target,merged);onNotify('Toplu kayıt taslağa eklendi.');setRows([])}catch(e){const message='Kayıt sunucuya yazılamadı. '+String(e);setErrors([{message}]);onNotify(message,true)}
  }
  async function template(){
   const XLSX=await import('xlsx');const sheet=XLSX.utils.aoa_to_sheet([fs.map(f=>f.label)]);
@@ -104,7 +120,7 @@ export function SmartData({content,onSave,onNotify,initialTarget='dormMenus'}:{i
    const h=data[best];const map:Record<string,number>={};
    fs.forEach(f=>{map[f.key]=h.findIndex(c=>[f.label,...f.aliases].some(a=>norm(a)===norm(c)))});
    setHeaders(h);setRaw(data.slice(best+1));setMapping(map);setRows([]);setMode('import');
-  }catch(e){onNotify('Dosya okunamadı: '+String(e),true)}
+  }catch(e){const message='Dosya okunamadı. '+String(e);setErrors([{message}]);onNotify(message,true)}
  }
  function previewImport(){
   setRows(raw.map(r=>Object.fromEntries(fs.map(f=>[f.key,r[mapping[f.key]]||'']))));setMode('import');
@@ -118,12 +134,12 @@ export function SmartData({content,onSave,onNotify,initialTarget='dormMenus'}:{i
   catch{setAiStatus('AI yanıtı alınamadı, elle eşleştirebilirsiniz')}
  }
  return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
-  <h2 className="font-semibold text-slate-900">Aylık veri girişi ve akıllı içe aktarma</h2>
+  <h2 className="font-semibold text-slate-900">Aylık veri girişi ve akıllı içe aktarma <HelpTip text="Excel şablonunu doldurun, sütunları eşleyin ve önizlemeden sonra taslağa ekleyin."/></h2>
   <div className="flex flex-wrap gap-3">
    <select className="rounded border p-2 text-sm" value={target} onChange={e=>changeTarget(e.target.value as Target)}>{Object.entries(names).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select>
    <button className="rounded border px-3 text-xs" onClick={()=>{setMode('grid');setRows([])}}>Aylık tablo</button>
    <button className="rounded border px-3 text-xs" onClick={()=>{setMode('import');setRows([])}}>Excel / CSV</button>
-   <button className="rounded border px-3 text-xs" onClick={()=>void template()}>Boş .xlsx şablonu</button>
+   <button className="rounded border px-3 text-xs" onClick={()=>void template()}>Boş .xlsx şablonu</button><button className="rounded border px-3 text-xs" onClick={()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([fs.map(f=>f.label).join(',')+'\r\n'],{type:'text/csv;charset=utf-8'}));a.download=target+'-sablon.csv';a.click();URL.revokeObjectURL(a.href)}}>Boş .csv şablonu</button>
   </div>
   {mode==='grid'&&<div className="flex flex-wrap gap-2 text-xs">
    {weekly?<input type="date" value={weekStart} onChange={e=>{if(e.target.value){setWeekStart(e.target.value);setRows([])}}}/>:
@@ -146,12 +162,26 @@ export function SmartData({content,onSave,onNotify,initialTarget='dormMenus'}:{i
     </select></label>)}</div>
     <button className="rounded border px-3 py-2 text-xs" onClick={previewImport}>Önizlemeyi oluştur</button></>}
   </div>}
+  {(target==='dormMenus'||target==='calendarEvents')&&<label className="flex items-center gap-2 text-xs text-slate-600">
+   Tarih sırası <HelpTip text="Otomatik sıra çoğu tarihi tanır. Gerekirse Gün / Ay / Yıl seçin."/>
+   <select className="rounded border p-2" value={dateOrder} onChange={e=>{setDateOrder(e.target.value as 'auto'|DateOrder);setErrors([])}}>
+    <option value="auto">Otomatik</option><option value="dmy">Gün / Ay / Yıl</option><option value="mdy">Ay / Gün / Yıl</option>
+   </select>
+   <span>Örnek: 14 12 2026</span>
+  </label>}
+  {!!errors.length&&<div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+   <strong>{errors.length} sorun bulundu</strong>
+   <ul className="mt-2 max-h-52 space-y-1 overflow-auto">{errors.slice(0,100).map((e,i)=><li key={i}>
+    {e.row!=null?<button className="text-left underline" onClick={()=>document.getElementById('smart-'+e.row+'-'+e.field)?.focus()}>
+     Satır {e.row+1} · {fs.find(f=>f.key===e.field)?.label??e.field}: {e.message}</button>:e.message}
+   </li>)}</ul>{errors.length>100&&<p>İlk 100 sorun gösteriliyor.</p>}
+  </div>}
   {(mode==='grid'||rows.length>0)&&<><div className="max-h-[480px] overflow-auto"><table className="w-full border-collapse text-xs"><thead className="sticky top-0 bg-slate-100"><tr>
    {mode==='grid'&&!fs.some(f=>f.key==='date')&&<th className="p-2">Tarih</th>}
    {fs.map(f=><th className="border p-2" key={f.key}>{f.label}</th>)}</tr></thead>
    <tbody>{shown.map((r,i)=><tr key={i}>
     {mode==='grid'&&!fs.some(f=>f.key==='date')&&<td className="border p-2">{r.date}</td>}
-    {fs.map((f,j)=><td key={f.key} className={'border '+(validate(r).includes(f.key)?'bg-amber-100':'')}><input className="w-full min-w-20 bg-transparent p-2" value={r[f.key]||''}
+    {fs.map((f,j)=><td key={f.key} className={'border '+(validate(r).includes(f.key)?'bg-amber-100':'')}><input id={'smart-'+i+'-'+f.key} className="w-full min-w-20 bg-transparent p-2" value={r[f.key]||''}
       onChange={e=>setCell(i,f.key,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();const table=e.currentTarget.closest('table');const inputs=table?.querySelectorAll('tbody input');const next=inputs?.[(i+1)*fs.length+j] as HTMLInputElement|undefined;next?.focus()}}}/></td>)}
    </tr>)}</tbody></table></div>
    {mode==='grid'&&weekly&&<button className="rounded border px-3 py-1 text-xs" onClick={()=>setRows([...shown,{date:dates[0],day:ALL_DAYS_TR[(new Date(dates[0]+'T12:00:00').getDay()+6)%7]}])}>Satır ekle</button>}

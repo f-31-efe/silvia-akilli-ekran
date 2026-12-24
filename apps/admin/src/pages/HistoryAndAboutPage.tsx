@@ -1,3 +1,4 @@
+import {HelpTip} from '../components/HelpTip';
 import {LEGAL_DOCUMENTS} from '@silvia/shared';
 import { History, RotateCcw, Download, Upload } from 'lucide-react';
 import { getThemeDefinition, type BoardSnapshot, type BrandingConfig } from '@silvia/shared';
@@ -40,7 +41,7 @@ export function HistoryPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Yayın Geçmişi ve Yedekleme</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Yayın Geçmişi ve Yedekleme <HelpTip text="Önceki yayınları görüp istediğiniz sürümü geri yükleyebilirsiniz."/></h2>
           <p className="text-xs text-slate-500">
             Önceki yayınlara tek tıkla geri dönebilir veya tüm sistem içeriğini JSON olarak yedekleyebilirsiniz.
           </p>
@@ -123,7 +124,7 @@ export function HistoryPage({
   );
 }
 
-export function AboutPage({ branding }: { branding: BrandingConfig }) {
+export function AboutPage({ branding,info,deviceCount }: { branding: BrandingConfig;info?:import('@silvia/shared').ServerInfo|null;deviceCount:number }) {
   return (
     <div className="max-w-3xl space-y-6">
         <div className="rounded-2xl border bg-white p-5 space-y-3">
@@ -155,7 +156,7 @@ export function AboutPage({ branding }: { branding: BrandingConfig }) {
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs">
           <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
             <div className="text-slate-500">Sürüm</div>
-            <div className="mt-1 font-bold text-slate-900">1.0.0</div>
+            <div className="mt-1 font-bold text-slate-900">v{info?.version??'1.0.0'}</div>
           </div>
           <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
             <div className="text-slate-500">Çalışma Mimarisi</div>
@@ -167,6 +168,17 @@ export function AboutPage({ branding }: { branding: BrandingConfig }) {
           </div>
         </div>
 
+        <section className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <h3 className="font-semibold text-slate-900">Sistem Bilgileri <HelpTip text="Bu bilgiler Yönetim Paneli’nin çalıştığı bilgisayarı ve aktif yerel sunucuyu gösterir."/></h3>
+          <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+            <div><dt className="text-slate-500">Yerel ağ adresi <HelpTip text="Tahtaların bağlandığı yerel sunucu adresidir."/></dt><dd className="mt-1 break-all font-medium">{info?.primaryUrl??'Bağlantı bilgisi alınamadı'}</dd></div>
+            <div><dt className="text-slate-500">Aktif veri klasörü <HelpTip text="Yayınlar ve yönetim verileri bu klasörde saklanır."/></dt><dd className="mt-1 break-all font-medium">{info?.dataDir??'Bilgi alınamadı'}</dd></div>
+            <div><dt className="text-slate-500">Medya klasörü <HelpTip text="Yüklenen okul görselleri ve videoları burada bulunur."/></dt><dd className="mt-1 break-all font-medium">{info?.uploadsDir??'Bilgi alınamadı'}</dd></div>
+            <div><dt className="text-slate-500">Bağlı ekran sayısı <HelpTip text="Şu an yönetim sunucusuna çevrimiçi bağlı akıllı tahtaları gösterir."/></dt><dd className="mt-1 font-medium">{deviceCount} cihaz kayıtlı</dd></div>
+            <div><dt className="text-slate-500">Sürüm</dt><dd className="mt-1 font-medium">v{info?.version??'1.0.0'}</dd></div>
+          </dl>
+          <p className="mt-3 text-xs text-slate-600">Başlangıçta çalıştırma: sağ alt sistem tepsisindeki menüden açılıp kapatılabilir.</p>
+        </section>
         <div className="mt-6 border-t border-slate-100 pt-5 text-xs leading-relaxed text-slate-600">
           <p>
             Sistem internet bağlantısı kesilse bile aynı yerel ağ (Wi-Fi/Ethernet) üzerinde çalışmaya devam eder. Akıllı tahta istemcisi son yayınlanan veriyi önbellekte saklar ve bağlantı yeniden kurulduğunda otomatik senkronize olur.

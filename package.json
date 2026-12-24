@@ -22,7 +22,7 @@
     "desktop:display": "npm --workspace=@silvia/display run electron",
     "pack:admin": "npm run build && npm --workspace=@silvia/admin run pack:win",
     "pack:display": "npm run build:shared && npm run build:display && npm --workspace=@silvia/display run pack:win",
-    "test": "npm run build:shared && node --test tests/special-days.test.mjs"
+    "test": "npm run build:shared && node --test tests/special-days.test.mjs tests/layout-geometry.test.mjs tests/flexible-date.test.mjs"
   },
   "devDependencies": {
     "electron": "^35.0.0",

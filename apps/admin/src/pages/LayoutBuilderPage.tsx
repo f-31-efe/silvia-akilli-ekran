@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import {HelpTip} from '../components/HelpTip';
 import {
   Eye,
   EyeOff,
@@ -10,6 +11,8 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import {
+  inspectLayout,
+  alignLayout,
   GRID_COLS,
   GRID_ROWS,
   getThemeDefinition,
@@ -23,6 +26,7 @@ interface Props {
   snapshot: BoardSnapshot;
   onSaveLayout: (layout: LayoutConfig) => Promise<void>;
   onResetDefaults: () => Promise<void>;
+  onPublish:()=>void;
 }
 
 type DragState = {
@@ -38,7 +42,7 @@ type DragState = {
   cellH: number;
 };
 
-export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults }: Props) {
+export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPublish }: Props) {
   const [layout, setLayout] = useState<LayoutConfig>(snapshot.layout);
   const [selectedId, setSelectedId] = useState<string | null>(
     snapshot.layout.widgets.find((w) => w.visible)?.id ?? snapshot.layout.widgets[0]?.id ?? null
@@ -46,6 +50,9 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults }: P
   const [tickerDraft, setTickerDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [dragState, setDragState] = useState<DragState | null>(null);
+  const past=useRef<LayoutConfig[]>([]), future=useRef<LayoutConfig[]>([]);
+  const dragOriginal=useRef<LayoutConfig|null>(null);
+  const [message,setMessage]=useState('');
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const layoutRef = useRef<LayoutConfig>(layout);
   layoutRef.current = layout;
@@ -59,7 +66,11 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults }: P
   const cols = layout.cols || GRID_COLS;
   const rows = layout.rows || GRID_ROWS;
 
-  const commitLayout = async (next: LayoutConfig) => {
+  const remember=(before:LayoutConfig)=>{
+    past.current=[...past.current.slice(-49),structuredClone(before)];future.current=[];
+  };
+  const commitLayout = async (next: LayoutConfig,record=true) => {
+    if(record) remember(layoutRef.current);
     setLayout(next);
     setSaving(true);
     try {
@@ -100,7 +111,10 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults }: P
 
     const onUp = () => {
       setDragState(null);
-      void onSaveLayout(layoutRef.current);
+      if(dragOriginal.current && JSON.stringify(dragOriginal.current)!==JSON.stringify(layoutRef.current)) {
+        remember(dragOriginal.current);void onSaveLayout(layoutRef.current);
+      }
+      dragOriginal.current=null;
     };
 
     window.addEventListener('pointermove', onMove);
@@ -113,6 +127,7 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults }: P
 
   const startDrag = (e: React.PointerEvent, w: WidgetConfig, mode: 'move' | 'resize') => {
     e.stopPropagation();
+    dragOriginal.current=structuredClone(layoutRef.current);
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
     setSelectedId(w.id);
@@ -144,6 +159,23 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults }: P
     updateWidget(id, { zIndex: Math.max(1, target.zIndex + delta) });
   };
 
+  const issues=inspectLayout(layout);
+  const problem=new Set([...issues.overlapping,...issues.outside]);
+  const undo=()=>{
+    const previous=past.current.pop();if(!previous)return;
+    future.current.push(structuredClone(layoutRef.current));void commitLayout(previous,false);setMessage('Değişiklik geri alındı.');
+  };
+  const redo=()=>{
+    const next=future.current.pop();if(!next)return;
+    past.current.push(structuredClone(layoutRef.current));void commitLayout(next,false);setMessage('Değişiklik yinelendi.');
+  };
+  const fix=()=>{
+    const next=alignLayout(layoutRef.current);
+    if(!next || inspectLayout(next).outside.length || inspectLayout(next).overlapping.length) {
+      setMessage('Kartlar bu tuvale sığmıyor. Bazı kartları gizleyin.');return;
+    }
+    void commitLayout(next);setMessage('Tüm paneller düzgün hizalandı.');
+  };
   const selected = layout.widgets.find((w) => w.id === selectedId) ?? null;
 
   return (
@@ -168,6 +200,18 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults }: P
         </div>
       </div>
 
+      <div className="flex flex-wrap gap-2 text-xs">
+        <button className="rounded border px-3 py-2" onClick={undo}>Geri Al</button>
+        <button className="rounded border px-3 py-2" onClick={redo}>Yinele</button>
+        <button className="rounded bg-slate-900 px-3 py-2 text-white" onClick={fix}>Otomatik Düzelt <HelpTip text="Kartları ızgaraya dizer ve çakışma ile taşmaları gidermeye çalışır."/></button>
+        <button className="rounded border px-3 py-2" onClick={()=>document.getElementById('saved-presets')?.scrollIntoView()}>Şablonlar <HelpTip text="Hazır düzeni önizleyip uygulayabilir veya kendi düzeninizi kaydedebilirsiniz."/></button>
+        <button className="rounded border px-3 py-2" onClick={()=>void commitLayout(layoutRef.current,false)}>Taslağı Kaydet</button>
+        <button className="rounded bg-blue-700 px-3 py-2 text-white" onClick={onPublish}>Ekranlara Yayınla</button>
+      </div>
+      {(problem.size>0 || message) && <div role="status" className={`rounded-lg border p-3 text-sm ${problem.size?'border-orange-400 bg-orange-50 text-orange-900':'bg-green-50 text-green-900'}`}>
+        {problem.size>0 ? [issues.overlapping.length && `${issues.overlapping.length} kart çakışıyor`,
+          issues.outside.length && `${issues.outside.length} kart ekran dışına taşıyor`].filter(Boolean).join(' · ') : message}
+      </div>}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Sol/Orta: İnteraktif 12x8 Tuval */}
         <div className="space-y-4 xl:col-span-8">
@@ -194,7 +238,8 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults }: P
               style={{
                 backgroundColor: theme.palette.bg,
                 backgroundImage:
-                  'linear-gradient(to right, rgba(100,116,139,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(100,116,139,0.18) 1px, transparent 1px)',
+                  dragState ? 'linear-gradient(to right, rgba(37,99,235,0.5) 1px, transparent 1px), linear-gradient(to bottom, rgba(37,99,235,0.5) 1px, transparent 1px)' :
+                    'linear-gradient(to right, rgba(100,116,139,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(100,116,139,0.18) 1px, transparent 1px)',
                 backgroundSize: `${100 / cols}% ${100 / rows}%`,
               }}
             >
@@ -217,7 +262,8 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults }: P
                         height: `${(w.h / rows) * 100}%`,
                         zIndex: w.zIndex + (isSelected ? 20 : 0),
                         backgroundColor: theme.palette.surface,
-                        borderColor: isSelected ? '#2563EB' : theme.palette.borderStrong,
+                        borderColor: problem.has(w.id) ? '#ea580c' : isSelected ? '#2563EB' : theme.palette.borderStrong,
+                        borderWidth:problem.has(w.id)?3:1,
                         color: theme.palette.textPrimary,
                       }}
                     >
@@ -245,6 +291,11 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults }: P
                         </button>
                       </div>
 
+                      {isSelected && <div className="flex flex-wrap gap-1" onPointerDown={e=>e.stopPropagation()}>
+                        {([['Küçük',3,2],['Orta',4,3],['Geniş',6,3],['Tam Satır',cols,2]] as const).map(([label,ww,hh])=>
+                          <button key={label} className="rounded bg-slate-200 px-1 text-[9px] text-slate-900" onClick={()=>
+                            updateWidget(w.id,{w:Math.min(ww,cols),h:Math.min(hh,rows),x:Math.min(w.x,cols-Math.min(ww,cols)),y:Math.min(w.y,rows-Math.min(hh,rows))})}>{label}</button>)}
+                      </div>}
                       <div className="flex items-center justify-between">
                         <span
                           className="rounded px-1.5 py-0.5 text-[9px] font-medium"
@@ -468,6 +519,12 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults }: P
           {selected && (
             <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
               <h3 className="text-sm font-semibold text-slate-900">Seçili Modül Ayarları</h3>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <button className="rounded border px-2 py-1" onClick={()=>updateWidget(selected.id,{y:Math.max(0,selected.y-1)})}>Yukarı</button>
+                <button className="rounded border px-2 py-1" onClick={()=>updateWidget(selected.id,{y:Math.max(0,Math.min(rows-selected.h,selected.y+1))})}>Aşağı</button>
+                <button className="rounded border px-2 py-1" onClick={()=>updateWidget(selected.id,{w:Math.min(cols-selected.x,selected.w+1)})}>Genişlet</button>
+                <button className="rounded border px-2 py-1" onClick={()=>updateWidget(selected.id,{visible:false})}>Gizle</button>
+              </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-600">Kart Başlığı</label>
                 <input
@@ -513,15 +570,15 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults }: P
 
               {selected.type !== 'photos' && selected.type !== 'videos' && <div className="space-y-2 text-xs">
                 <label className="flex items-center gap-2"><input type="checkbox" checked={selected.settings?.autoScroll !== false}
-                  onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,autoScroll:e.target.checked}})}/> Otomatik kaydırma</label>
+                  onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,autoScroll:e.target.checked}})}/> Otomatik kaydırma <HelpTip text="İçerik karta sığmadığında yavaşça kaydırır."/></label>
                 <select className="w-full rounded border p-2" value={selected.settings?.scrollSpeed??'medium'}
                   onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,scrollSpeed:e.target.value as 'slow'|'medium'|'fast'}})}>
                   <option value="slow">Yavaş</option><option value="medium">Orta</option><option value="fast">Hızlı</option>
-                </select>
-                {selected.type==='live-schedule'&&<select className="w-full rounded border p-2" value={selected.settings?.lessonView??'grid'}
+                </select><HelpTip text="Yavaş, orta veya hızlı kaydırma seçin. İçerik karta sığarsa hareket etmez."/>
+                {selected.type==='live-schedule'&&<label className="text-xs">Ders görünümü <HelpTip text="Izgara kartları, Liste sınıfları hizalı satırlar halinde gösterir."/><select className="w-full rounded border p-2" value={selected.settings?.lessonView??'grid'}
                   onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,lessonView:e.target.value as 'grid'|'list'}})}>
                   <option value="grid">Kart ızgara</option><option value="list">Liste (otomatik kaydırmalı)</option>
-                </select>}
+                </select></label>}
               </div>}
               {(selected.type === 'announcements' ||
                 selected.type === 'photos' ||

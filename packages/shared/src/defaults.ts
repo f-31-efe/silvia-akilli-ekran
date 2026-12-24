@@ -6,7 +6,7 @@ import {
   type BrandingConfig,
   type LayoutConfig,
 } from './types.js';
-import { createSeedContent } from './seedData.js';
+import { createEmptyContent } from './empty-content.js';
 
 export const DEFAULT_BRANDING: BrandingConfig = {
   schoolName: 'Dörtyol Fen Lisesi',
@@ -51,13 +51,7 @@ export const DEFAULT_LAYOUT: LayoutConfig = {
     speedSeconds: 38,
     showDeveloperCredit: true,
     showStatusDot: true,
-    items: [
-      'Dörtyol Fen Lisesi — Bilim, disiplin ve değer odaklı eğitim.',
-      '2026-2027 Eğitim Öğretim Yılı 1. Dönem 2. yazılı sınav takvimi Akademik Takvim bölümünde yayınlanmıştır.',
-      'TÜBİTAK 2204-A Araştırma Projeleri okul ön değerlendirme başvuruları Cuma günü 16.00’da sona erecektir.',
-      'Pansiyon akşam etüt saatleri: 18.30 – 20.00 (1. Etüt) · 20.15 – 21.30 (2. Etüt).',
-      'Kütüphane ve Fizik Laboratuvarı hafta içi 08.30 – 16.45 saatleri arasında öğrencilerin kullanımına açıktır.',
-    ],
+    items: [],
   },
   widgets: [
     {
@@ -191,6 +185,6 @@ export function createDefaultSnapshot(): BoardSnapshot {
     branding: structuredClone(DEFAULT_BRANDING),
     appearance: structuredClone(DEFAULT_APPEARANCE),
     layout: structuredClone(DEFAULT_LAYOUT),
-    content: createSeedContent(),
+    content: createEmptyContent(),
   };
 }
