@@ -1,4 +1,4 @@
-// Electron Masaüstü Uygulaması — Silvia Yönetim Paneli (Dörtyol Fen Lisesi · S?lv?a Stud?o)
+// Electron Masaüstü Uygulaması — Sılvıa Yönetim Paneli (Dörtyol Fen Lisesi · Sılvıa Studıo)
 // Özellikler:
 // - Terminal penceresi açmadan arka planda gömülü yerel sunucuyu otomatik başlatır
 // - Sistem tepsisine (System Tray) küçülür; pencere kapatılsa bile yayın ve sunucu devam eder
@@ -80,7 +80,7 @@ function showUpdateProgressWindow(version, percent, text) {
       minimizable: false,
       maximizable: false,
       alwaysOnTop: true,
-      title: 'Silvia Güncelleme',
+      title: 'Sılvıa Güncelleme',
       icon: getIconPath(),
       backgroundColor: '#0F172A',
       webPreferences: {
@@ -109,7 +109,7 @@ function showUpdateProgressWindow(version, percent, text) {
       </style>
     </head>
     <body>
-      <h3>Silvia Yönetim Paneli Güncelleniyor</h3>
+      <h3>Sılvıa Yönetim Paneli Güncelleniyor</h3>
       <p>${safeText}</p>
       <div class="bar"><div class="fill"></div></div>
       <div class="pct">%${pct}</div>
@@ -223,7 +223,7 @@ function initAutoUpdater(win) {
       if (tray && process.platform === 'win32') {
         tray.displayBalloon({
           title: 'Yeni Güncelleme Bulundu',
-          content: `Silvia Yönetim Paneli v${info.version} indiriliyor...`,
+          content: `Sılvıa Yönetim Paneli v${info.version} indiriliyor...`,
         });
       }
       showUpdateProgressWindow(info.version, 0, `Yeni sürüm (v${info.version}) bulundu, indirme başlıyor...`);
@@ -287,7 +287,7 @@ async function manualCheckForUpdates() {
       dialog.showMessageBox(mainWindow, {
         type: 'info',
         title: 'Güncelsiniz',
-        message: `Silvia Yönetim Paneli güncel (v${app.getVersion()}).`,
+        message: `Sılvıa Yönetim Paneli güncel (v${app.getVersion()}).`,
       });
     }
   } catch (err) {
@@ -304,7 +304,7 @@ function createTray() {
   const iconPath = getIconPath();
   const img = iconPath ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
   tray = new Tray(img);
-  tray.setToolTip(`Silvia Yönetim Paneli v${app.getVersion()} · Dörtyol Fen Lisesi`);
+  tray.setToolTip(`Sılvıa Yönetim Paneli v${app.getVersion()} · Dörtyol Fen Lisesi`);
 
   const menu = Menu.buildFromTemplate([
     {
@@ -363,7 +363,7 @@ function createWindow() {
     height: 900,
     minWidth: 1120,
     minHeight: 720,
-    title: 'Silvia Yönetim Paneli · Dörtyol Fen Lisesi',
+    title: 'Sılvıa Yönetim Paneli · Dörtyol Fen Lisesi',
     icon: iconPath,
     autoHideMenuBar: true,
     backgroundColor: '#F8FAFC',
@@ -401,7 +401,7 @@ function createWindow() {
       mainWindow.hide();
       if (tray && process.platform === 'win32') {
         tray.displayBalloon({
-          title: 'Silvia Yönetim Paneli',
+          title: 'Sılvıa Yönetim Paneli',
           content: 'Sunucu arka planda çalışmaya ve akıllı tahtalara yayın yapmaya devam ediyor.',
         });
       }
@@ -420,7 +420,7 @@ app.whenReady().then(async () => {
     createWindow();
   } catch (err) {
     dialog.showErrorBox(
-      'Silvia Yönetim Paneli Başlatılamadı',
+      'Sılvıa Yönetim Paneli Başlatılamadı',
       err?.message || 'Beklenmeyen bir hata oluştu.'
     );
     app.quit();

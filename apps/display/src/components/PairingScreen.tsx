@@ -55,7 +55,7 @@ export function PairingScreen({
             <h1 className="font-heading text-2xl font-bold tracking-tight text-white">
               {branding.schoolName}
             </h1>
-            <p className="text-sm text-slate-300">Silvia Akıllı Ekran · İlk Kurulum ve Cihaz Eşleme</p>
+            <p className="text-sm text-slate-300">Sılvıa Ekran · İlk Kurulum ve Cihaz Eşleme</p>
           </div>
         </div>
 

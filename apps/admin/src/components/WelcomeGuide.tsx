@@ -12,7 +12,7 @@ export function WelcomeGuide({onClose}:{onClose:()=>void}){
  const close=()=>{if(skip)localStorage.setItem('silvia-welcome-dismissed','yes');onClose()};
  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
   <section className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-   <div className="flex items-start justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-blue-700">Silvia Yönetim Paneli · {step+1}/{steps.length}</span><button onClick={close} aria-label="Kapat"><X className="h-5 w-5"/></button></div>
+   <div className="flex items-start justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-blue-700">Sılvıa Yönetim Paneli · {step+1}/{steps.length}</span><button onClick={close} aria-label="Kapat"><X className="h-5 w-5"/></button></div>
    <div className="mt-6 min-h-36"><h2 id="welcome-title" className="text-xl font-semibold">{steps[step].title}</h2><p className="mt-3 text-sm leading-6 text-slate-600">{steps[step].text}</p></div>
    <div className="my-4 flex gap-1">{steps.map((_,i)=><span key={i} className={'h-1.5 flex-1 rounded '+(i===step?'bg-blue-700':'bg-slate-200')}/>)}</div>
    <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={skip} onChange={e=>setSkip(e.target.checked)}/> Bir daha otomatik gösterme</label>

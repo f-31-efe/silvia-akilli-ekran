@@ -7,7 +7,7 @@ const cards=[
  {icon:BookOpen,title:'Sık sorulanlar',text:'Tahta bağlanmıyorsa IP adresini ve aynı ağda olduğunu kontrol edin. IP değiştiyse cihaz ayarlarından sunucu adresini güncelleyin. Kayıt silinmişse yedeği geri yükleyin.',tab:'devices',label:'Bağlantıyı kontrol et'},
 ];
 export function HowToUsePage({go}:Props){return <div className="space-y-5">
- <div><h2 className="text-xl font-semibold">Nasıl Kullanılır?</h2><p className="mt-1 text-sm text-slate-600">Silvia Yönetim Paneli için kısa başlangıç rehberi.</p></div>
+ <div><h2 className="text-xl font-semibold">Nasıl Kullanılır?</h2><p className="mt-1 text-sm text-slate-600">Sılvıa Yönetim Paneli için kısa başlangıç rehberi.</p></div>
  <div className="grid gap-4 md:grid-cols-2">{cards.map(c=>{const Icon=c.icon;return <article key={c.title} className="rounded-xl border bg-white p-5">
   <Icon className="h-6 w-6 text-blue-700"/><h3 className="mt-3 font-semibold">{c.title}</h3><p className="mt-2 min-h-14 text-sm leading-6 text-slate-600">{c.text}</p>
   <button onClick={()=>go(c.tab)} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-blue-700">{c.label}<ArrowRight className="h-4 w-4"/></button>

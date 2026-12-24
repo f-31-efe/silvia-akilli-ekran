@@ -1,6 +1,6 @@
 {
   "name": "@silvia/admin",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -35,6 +35,6 @@
     "type": "git",
     "url": "https://github.com/f-31-efe/silvia-akilli-ekran.git"
   },
-  "author": "S?lv?a Stud?o",
-  "description": "Silvia Y?netim Paneli - D?rtyol Fen Lisesi"
+  "author": "Sılvıa Studıo",
+  "description": "Sılvıa Yönetim Paneli - Dörtyol Fen Lisesi"
 }

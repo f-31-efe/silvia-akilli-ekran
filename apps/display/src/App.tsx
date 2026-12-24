@@ -348,7 +348,7 @@ export default function App() {
         aria-label="Ayarlar köşesi"
         className="fixed right-0 top-0 z-30 h-14 w-14 opacity-0"
       />
-      {/* Açılış sahnesi (S?lv?a Stud?o) */}
+      {/* Açılış sahnesi (Sılvıa Studıo) */}
       {!splashDone && (
         <SplashScreen
           branding={snapshot.branding}

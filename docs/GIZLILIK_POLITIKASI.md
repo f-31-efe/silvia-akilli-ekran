@@ -1,6 +1,6 @@
 # Gizlilik Politikası
 
-Taslak • S?lv?a Stud?o / Dörtyol Fen Lisesi
+Taslak • Sılvıa Studıo / Dörtyol Fen Lisesi
 
 Bu metin okulun yayın sistemi için hazırlanmıştır. Veri sorumlusu, iletişim kanalı ve saklama süreleri okul yönetimince kullanımdan önce belirlenmelidir.
 

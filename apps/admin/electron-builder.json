@@ -1,7 +1,7 @@
 {
   "appId": "com.silviastudio.dfl.admin",
-  "productName": "Silvia Yönetim Paneli",
-  "copyright": "Copyright © 2026 S?lv?a Stud?o",
+  "productName": "Sılvıa Yönetim Paneli",
+  "copyright": "Copyright © 2026 Sılvıa Studıo",
   "directories": {
     "output": "release",
     "buildResources": "build"
@@ -45,7 +45,7 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "Silvia Yönetim Paneli"
+    "shortcutName": "Sılvıa Yönetim Paneli"
   },
   "electronVersion": "35.7.5",
   "publish": [
@@ -56,5 +56,5 @@
       "releaseType": "release"
     }
   ],
-  "artifactName": "Silvia-Yonetim-Paneli-Setup-${version}.${ext}"
+  "artifactName": "Sılvıa-Yonetim-Paneli-Setup-${version}.${ext}"
 }

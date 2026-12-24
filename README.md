@@ -1,6 +1,6 @@
-# Silvia Akıllı Ekran & Yönetim Paneli
+# Sılvıa Ekran & Sılvıa Yönetim Paneli
 
-**Dörtyol Fen Lisesi** için **S?lv?a Stud?o** tarafından geliştirilen, yerel ağ (Wi-Fi / LAN) öncelikli, düşük kaynak tüketimli, çevrimdışı destekli ve masaüstü **Electron (`.exe`)** kurulumuna hazır akıllı tahta bilgilendirme (digital signage) sistemi.
+**Dörtyol Fen Lisesi** için **Sılvıa Studıo** tarafından geliştirilen, yerel ağ (Wi-Fi / LAN) öncelikli, düşük kaynak tüketimli, çevrimdışı destekli ve masaüstü **Electron (`.exe`)** kurulumuna hazır akıllı tahta bilgilendirme (digital signage) sistemi.
 
 ## İçerik ve Mimari
 
@@ -8,12 +8,12 @@
 silvia-akilli-ekran/
 ├── packages/shared/   # Ortak TypeScript tipleri, 4 tema, 12x8 varsayılan düzen, zil hesaplayıcı ve örnek veriler
 ├── apps/server/       # Node.js + Express + Socket.IO yerel sunucu, UDP otomatik keşif, atomik JSON DB & ZIP yedek
-├── apps/display/      # Silvia Akıllı Ekran (kiosk Electron .exe, açılış sahnesi, QR/6 haneli kod eşleme)
+├── apps/display/      # Sılvıa Ekran (kiosk Electron .exe, açılış sahnesi, QR/6 haneli kod eşleme)
 └── apps/admin/        # Yönetim Paneli (gömülü sunuculu Electron .exe, Sistem Tepsisi, sürükle-bırak editör)
 ```
 
 ### Özellik Özeti
-- **Açılış Sahnesi:** Şeffaf arka planlı *S?lv?a Stud?o* logosu ve *"CREATED BY SILVIA STUDIO"* atfı ile 2.8 saniyelik sinematik açılış, ardından Dörtyol Fen Lisesi ana ekranına yumuşak geçiş.
+- **Açılış Sahnesi:** Şeffaf arka planlı *Sılvıa Studıo* logosu ve *"CREATED BY SILVIA STUDIO"* atfı ile 2.8 saniyelik sinematik açılış, ardından Dörtyol Fen Lisesi ana ekranına yumuşak geçiş.
 - **11 Modül:** Duyurular, Resimler (sürükle-bırak sıralama & başlık/açıklama düzenleme & slayt süresi), Videolar (MP4/WebM), Okul Haberleri, Anlık Ders Programı (zil saatine göre otomatik), Nöbetçi Öğretmenler, Öğretmenler / Kadro, Akademik ve Etkinlik Takvimi, Pansiyon Yemek Listesi, Pansiyon Nöbetçileri ve Üst/Alt Bilgi Çubuğu (saat, tarih, ders/teneffüs geri sayımı ve kayan yazı).
 - **4 Özgün Tema:** *Klasik Akademik*, *Modern Aydınlık*, *Koyu Kurumsal*, *Sıcak Kampüs* + Türkçe karakter tam destekli 6 yazı tipi seçeneği.
 - **Taslak → Yayınla & Geri Alma:** Tüm değişiklikler önce taslağa kaydedilir, canlı önizlemede kontrol edilir ve **"Ekranlara Yayınla"** butonuyla anında tüm bağlı akıllı tahtalara iletilir.
@@ -33,12 +33,12 @@ npm run start:server
 ```
 
 - **Yönetim Paneli:** `http://localhost:4180/admin`
-- **Silvia Akıllı Ekran:** `http://<LAN-IP>:4180/display`
+- **Sılvıa Ekran:** `http://<LAN-IP>:4180/display`
 
 Ayrı Vite geliştirme sunucularıyla:
 ```bash
 npm run dev:server   # API + Socket.IO + UDP Discovery (4180 / UDP 41819)
-npm run dev:display  # Silvia Akıllı Ekran (5173)
+npm run dev:display  # Sılvıa Ekran (5173)
 npm run dev:admin    # Yönetim Paneli (5174)
 ```
 
@@ -53,30 +53,30 @@ npm run build
 
 ### Masaüstü Modunda Doğrudan Çalıştırma
 ```bash
-# 1. Silvia Yönetim Paneli (terminal açmadan gömülü sunucuyu başlatır, Sistem Tepsisine küçülür)
+# 1. Sılvıa Yönetim Paneli (terminal açmadan gömülü sunucuyu başlatır, Sistem Tepsisine küçülür)
 npm run desktop:admin
 
-# 2. Silvia Akıllı Ekran (tam ekran kiosk, uyku engelleyici, fare gizleme, UDP otomatik keşif)
+# 2. Sılvıa Ekran (tam ekran kiosk, uyku engelleyici, fare gizleme, UDP otomatik keşif)
 npm run desktop:display
 ```
 
 ### Windows Kurulum `.exe` Dosyası Üretme (`electron-builder`)
 ```bash
-# Silvia Yönetim Paneli kurulum dosyası → apps/admin/release/
+# Sılvıa Yönetim Paneli kurulum dosyası → apps/admin/release/
 npm run pack:admin
 
-# Silvia Akıllı Ekran kurulum dosyası → apps/display/release/
+# Sılvıa Ekran kurulum dosyası → apps/display/release/
 npm run pack:display
 ```
 
 > **Windows Güvenlik Duvarı:** Yönetim Paneli bilgisayarında **TCP `4180`** (web/Socket.IO) ve **UDP `41819`** (otomatik sunucu keşfi) portlarına Özel Ağ (Private) için izin verilmelidir.
 
 ### Masaüstü Kısayol ve Özellikler
-- **Silvia Yönetim Paneli:**
+- **Sılvıa Yönetim Paneli:**
   - Pencereyi kapattığınızda (**X**) arka planda **Sistem Tepsisi (System Tray)** içinde çalışmaya ve akıllı tahtalara yayın yapmaya devam eder.
   - Tamamen kapatmak için tepsi simgesine sağ tıklayıp **"Sunucuyu ve Uygulamayı Kapat"** seçeneğini kullanın.
-  - Kalıcı veriler ve medya dosyaları Windows kullanıcı veri klasöründe (`%APPDATA%\Silvia Yönetim Paneli\silvia-data`) güvenle saklanır.
-- **Silvia Akıllı Ekran:**
+  - Kalıcı veriler ve medya dosyaları Windows kullanıcı veri klasöründe (`%APPDATA%\Sılvıa Yönetim Paneli\silvia-data`) güvenle saklanır.
+- **Sılvıa Ekran:**
   - Tam ekran çerçevesiz **kiosk modunda** açılır.
   - **`powerSaveBlocker`** ile bilgisayarın uyku moduna / ekran koruyucuya geçmesini engeller.
   - Fare imleci **3 saniye** hareketsiz kalınca otomatik gizlenir.
@@ -89,8 +89,8 @@ npm run pack:display
 
 ## 3. Aynı Wi-Fi / LAN Üzerinde Cihaz Eşleme
 
-1. **Silvia Yönetim Paneli**'ni ana bilgisayarda açın.
-2. Akıllı tahtada **Silvia Akıllı Ekran**'ı açın; UDP keşfiyle sunucuyu otomatik bulup **6 haneli eşleme kodu ve QR kod** gösterecektir.
+1. **Sılvıa Yönetim Paneli**'ni ana bilgisayarda açın.
+2. Akıllı tahtada **Sılvıa Ekran**'ı açın; UDP keşfiyle sunucuyu otomatik bulup **6 haneli eşleme kodu ve QR kod** gösterecektir.
 3. Yönetim Paneli → **Cihazlar & Eşleme** ekranından kodu seçip bir isim verin ve **Cihazı Eşle** butonuna tıklayın.
 
 ---
@@ -105,7 +105,7 @@ npm run pack:display
 
 ---
 
-*Dörtyol Fen Lisesi için **S?lv?a Stud?o** tarafından geliştirilmiştir.*
+*Dörtyol Fen Lisesi için **Sılvıa Studıo** tarafından geliştirilmiştir.*
 
 
 ## Devralma ve paketleme notları
@@ -127,7 +127,7 @@ Milli Bayramlar & Özel Günler bölümünde şablonu düzenleyin. Otomatik gün
 
 Kontroller için npm run build, npm run typecheck ve npm test komutlarını çalıştırın. Masaüstü kurulumları npm run pack:admin ve npm run pack:display ile oluşturulur.
 
-## Silvia Mobil — yerel taslak arayüzü
+## Sılvıa Mobil — yerel taslak arayüzü
 
 `apps/mobile` Capacitor Android projesi, cihazda duyuru ve tema taslakları düzenlemek için hazırlanmıştır. Canlı sunucu bağlantısı, uzaktan komutlar ve GitHub senkronizasyonu bu sürümde etkin değildir.
 

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
+import adminPackage from '../package.json';
 import {
   LayoutDashboard,
   LayoutGrid,
@@ -273,7 +274,7 @@ export default function App() {
   if (!snapshot) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
-        Silvia Yönetim Paneli yükleniyor…
+        Sılvıa Yönetim Paneli yükleniyor…
       </div>
     );
   }
@@ -295,7 +296,7 @@ export default function App() {
             <div className="truncate text-sm font-bold text-slate-900">
               {snapshot.branding.schoolName}
             </div>
-            <div className="truncate text-[11px] text-slate-500">Silvia Yönetim Paneli</div>
+            <div className="truncate text-[11px] text-slate-500">Sılvıa Yönetim Paneli</div>
           </div>
         </div>
 
@@ -375,7 +376,7 @@ export default function App() {
           </div>
         </nav>
 
-        {/* Alt bilgi - S?lv?a Stud?o atfı */}
+        {/* Alt bilgi - Sılvıa Studıo atfı */}
         <div className="border-t border-slate-200 px-4 py-3 flex items-center gap-2.5">
           <img
             src={resolveAdminMediaUrl(snapshot.branding.developerLogoUrl)}
@@ -386,7 +387,7 @@ export default function App() {
             <div className="truncate text-[11px] font-semibold text-slate-800">
               {snapshot.branding.developerName}
             </div>
-            <div className="truncate text-[10px] text-slate-400">v1.0.0 · Yerel Ağ</div>
+            <div className="truncate text-[10px] text-slate-400">v{adminPackage.version} · Yerel Ağ</div>
           </div>
         </div>
       </aside>
@@ -491,7 +492,7 @@ export default function App() {
               onBackupRestored={() => void loadAll()}
             />
           )}
-          {tab === 'about' && <AboutPage branding={snapshot.branding} info={serverInfo} deviceCount={devices.filter(d=>d.online).length} />}
+          {tab === 'about' && <AboutPage branding={snapshot.branding} info={serverInfo} version={adminPackage.version} deviceCount={devices.filter(d=>d.online).length} />}
           {tab.startsWith('content:') && (
             <ContentPage
               activeTab={tab.replace('content:', '') as ContentTabKey}

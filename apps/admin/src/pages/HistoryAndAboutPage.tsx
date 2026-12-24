@@ -124,7 +124,7 @@ export function HistoryPage({
   );
 }
 
-export function AboutPage({ branding,info,deviceCount }: { branding: BrandingConfig;info?:import('@silvia/shared').ServerInfo|null;deviceCount:number }) {
+export function AboutPage({ branding,info,version,deviceCount }: { branding: BrandingConfig;info?:import('@silvia/shared').ServerInfo|null;version:string;deviceCount:number }) {
   return (
     <div className="max-w-3xl space-y-6">
         <div className="rounded-2xl border bg-white p-5 space-y-3">
@@ -145,7 +145,7 @@ export function AboutPage({ branding,info,deviceCount }: { branding: BrandingCon
               {branding.developerTagline}
             </p>
             <h2 className="mt-1 text-2xl font-bold text-slate-900">
-              Silvia Akıllı Ekran &amp; Yönetim Paneli
+              Sılvıa Ekran &amp; Sılvıa Yönetim Paneli
             </h2>
             <p className="mt-1 text-sm text-slate-600">
               <strong>{branding.schoolName}</strong> için <strong>{branding.developerName}</strong> tarafından geliştirilen yerel ağ (Wi-Fi/LAN) tabanlı akıllı tahta bilgilendirme sistemi.
@@ -156,7 +156,7 @@ export function AboutPage({ branding,info,deviceCount }: { branding: BrandingCon
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs">
           <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
             <div className="text-slate-500">Sürüm</div>
-            <div className="mt-1 font-bold text-slate-900">v{info?.version??'1.0.0'}</div>
+            <div className="mt-1 font-bold text-slate-900">v{version}</div>
           </div>
           <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
             <div className="text-slate-500">Çalışma Mimarisi</div>
@@ -175,7 +175,7 @@ export function AboutPage({ branding,info,deviceCount }: { branding: BrandingCon
             <div><dt className="text-slate-500">Aktif veri klasörü <HelpTip text="Yayınlar ve yönetim verileri bu klasörde saklanır."/></dt><dd className="mt-1 break-all font-medium">{info?.dataDir??'Bilgi alınamadı'}</dd></div>
             <div><dt className="text-slate-500">Medya klasörü <HelpTip text="Yüklenen okul görselleri ve videoları burada bulunur."/></dt><dd className="mt-1 break-all font-medium">{info?.uploadsDir??'Bilgi alınamadı'}</dd></div>
             <div><dt className="text-slate-500">Bağlı ekran sayısı <HelpTip text="Şu an yönetim sunucusuna çevrimiçi bağlı akıllı tahtaları gösterir."/></dt><dd className="mt-1 font-medium">{deviceCount} cihaz kayıtlı</dd></div>
-            <div><dt className="text-slate-500">Sürüm</dt><dd className="mt-1 font-medium">v{info?.version??'1.0.0'}</dd></div>
+            <div><dt className="text-slate-500">Sürüm</dt><dd className="mt-1 font-medium">v{version}</dd></div>
           </dl>
           <p className="mt-3 text-xs text-slate-600">Başlangıçta çalıştırma: sağ alt sistem tepsisindeki menüden açılıp kapatılabilir.</p>
         </section>

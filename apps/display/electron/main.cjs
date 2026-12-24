@@ -1,8 +1,8 @@
-// Electron Masaüstü Kiosk Uygulaması — Silvia Akıllı Ekran (Dörtyol Fen Lisesi · S?lv?a Stud?o)
+// Electron Masaüstü Kiosk Uygulaması — Sılvıa Ekran (Dörtyol Fen Lisesi · Sılvıa Studıo)
 // Özellikler:
 // - Doğrudan çerçevesiz tam ekran kiosk modunda açılır
 // - Ekran açıkken bilgisayarın uyku / ekran koruyucuya geçmesini engeller (powerSaveBlocker)
-// - UDP broadcast (port 41819) ile aynı yerel ağdaki Silvia sunucusunu otomatik bulur
+// - UDP broadcast (port 41819) ile aynı yerel ağdaki Sılvıa sunucusunu otomatik bulur
 // - Ctrl+Shift+A ile ayar menüsünü açar; Ctrl+Shift+U ile elle güncelleme kontrolü yapar
 // - Windows açılışında otomatik başlatma (kapatılıp açılabilir)
 // - GitHub Releases otomatik güncelleme + bildirim ve indirme ilerleme penceresi
@@ -50,7 +50,7 @@ function showUpdateProgressWindow(version, percent, text) {
       maximizable: false,
       alwaysOnTop: true,
       frame: false,
-      title: 'Silvia Akıllı Ekran Güncelleme',
+      title: 'Sılvıa Ekran Güncelleme',
       icon: getIconPath(),
       backgroundColor: '#050D20',
       webPreferences: {
@@ -79,7 +79,7 @@ function showUpdateProgressWindow(version, percent, text) {
       </style>
     </head>
     <body>
-      <h3>Silvia Akıllı Ekran Güncelleniyor</h3>
+      <h3>Sılvıa Ekran Güncelleniyor</h3>
       <p>${safeText}</p>
       <div class="bar"><div class="fill"></div></div>
       <div class="pct">%${pct}</div>
