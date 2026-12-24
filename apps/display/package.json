@@ -1,6 +1,6 @@
 {
   "name": "@silvia/display",
-  "version": "1.0.0",
+  "version": "1.0.4",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@silvia/shared": "1.0.0",
+    "electron-updater": "^6.8.11",
     "lucide-react": "^0.468.0",
     "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
