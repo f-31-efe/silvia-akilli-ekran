@@ -33,8 +33,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx electron-builder --config electron-builder.json --win --publish always
 
-      - name: Silvia Akıllı Ekran paketle ve yayınla
+      - name: Silvia Akıllı Ekran paketle
         working-directory: apps/display
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --config electron-builder.json --win --publish always
+        run: npx electron-builder --config electron-builder.json --win --publish never
+
+      - name: Akıllı Ekran kurulumunu aynı yayına ekle ve yayınla
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: false
+          prerelease: false
+          files: |
+            apps/display/release/*.exe
+            apps/display/release/*.blockmap

@@ -34,7 +34,8 @@
     {
       "provider": "github",
       "owner": "f-31-efe",
-      "repo": "silvia-akilli-ekran"
+      "repo": "silvia-akilli-ekran",
+      "releaseType": "release"
     }
   ]
 }
