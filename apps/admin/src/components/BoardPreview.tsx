@@ -305,7 +305,7 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
               {snapshot.layout.footer.items[0] || snapshot.branding.schoolName}
             </span>
             {snapshot.layout.footer.showDeveloperCredit && (
-              <span className="shrink-0 opacity-70">{snapshot.branding.developerName}</span>
+              <span className="shrink-0 font-semibold text-amber-400">{snapshot.branding.developerName}</span>
             )}
           </div>
         )}

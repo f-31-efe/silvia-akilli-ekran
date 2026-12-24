@@ -68,7 +68,7 @@ export function FooterTicker({ footer, branding, palette, accent, connected, dem
       {/* Sağ: Sılvıa Studıo atfı */}
       {footer.showDeveloperCredit && (
         <div
-          className="z-10 flex h-full shrink-0 items-center border-l px-4 text-[11px] tracking-wide"
+          className="z-10 flex h-full shrink-0 items-center border-l px-4 text-[11px] font-semibold tracking-wide text-amber-300"
           style={{
             backgroundColor: palette.tickerBg,
             borderColor: 'rgba(255,255,255,0.12)',

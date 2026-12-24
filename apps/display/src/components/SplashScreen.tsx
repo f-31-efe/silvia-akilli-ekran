@@ -55,7 +55,7 @@ export function SplashScreen({ branding, serverUrl, durationMs, onComplete }: Pr
           {/* Türkçe 'İ' dönüşümünü önlemek için lang="en" ve doğrudan ASCII büyük harf */}
           <span
             lang="en"
-            className="text-xs font-semibold tracking-[0.34em]"
+            className="text-xs font-bold tracking-[0.34em]"
             style={{ color: '#F59E0B', textTransform: 'none' }}
           >
             {branding.developerTagline?.replaceAll('İ', 'I').replaceAll('ı', 'I').toLocaleUpperCase('en-US') || 'CREATED BY SILVIA STUDIO'}
