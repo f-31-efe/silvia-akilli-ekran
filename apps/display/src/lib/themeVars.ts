@@ -36,7 +36,7 @@ export function resolveAppearanceStyle(appearance: AppearanceConfig, serverUrl =
   const style: CSSProperties = {
     '--font-heading': getFontCssFamily(appearance.headingFont),
     '--font-body': getFontCssFamily(appearance.bodyFont),
-    '--font-scale': String(appearance.fontScale || 1),
+    '--font-scale': String((appearance.fontScale || 1) * (appearance.contentScale || 1)),
     '--silvia-bg': p.bg,
     '--silvia-bg-secondary': p.bgSecondary,
     '--silvia-surface': p.surface,

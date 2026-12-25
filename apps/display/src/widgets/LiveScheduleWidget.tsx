@@ -103,7 +103,7 @@ export function LiveScheduleWidget({ widget, lessons, bellSchedule, now, palette
           {visibleLessons.map((lesson) => (
             listMode ? <div key={lesson.id} className="grid grid-cols-[0.7fr_0.7fr_1.5fr_1.5fr] gap-2 rounded border px-2 py-1.5 text-sm"
               style={{backgroundColor:palette.surfaceElevated,borderColor:palette.border,color:palette.textPrimary}}>
-              <strong style={{color:accent}}>{lesson.className}</strong><span>{lesson.room||'—'}</span>
+              <strong style={{color:accent}}>{lesson.className}</strong><span>{lesson.room?.trim()||''}</span>
               <span>{lesson.subject}</span><span>{lesson.teacher}</span>
             </div> : <div
               key={lesson.id}

@@ -28,6 +28,7 @@ import {
   WEEKDAYS_TR,
   type AnnouncementPriority,
   type CalendarEventType,
+  type AppearanceConfig,
   type ContentData,
   type DayOfWeek,
   type LayoutConfig,
@@ -54,7 +55,22 @@ interface Props {
   onSaveContent?: <K extends keyof ContentData>(section: K, items: ContentData[K]) => Promise<void>;
   onSaveLayout?: (layout: LayoutConfig) => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
+  requiredFields?: AppearanceConfig['requiredFields'];
+  onUpdateRequiredFields?: (value: NonNullable<AppearanceConfig['requiredFields']>) => Promise<void>;
 }
+
+const REQUIRED_FIELD_OPTIONS: Partial<Record<ContentTabKey, { section: keyof ContentData; fields: { id: string; label: string }[] }>> = {
+  announcements: { section: 'announcements', fields: [{id:'title',label:'Başlık'},{id:'body',label:'Açıklama'},{id:'date',label:'Tarih'}] },
+  photos: { section: 'photos', fields: [{id:'title',label:'Başlık'},{id:'caption',label:'Açıklama'}] },
+  videos: { section: 'videos', fields: [{id:'title',label:'Başlık'},{id:'description',label:'Açıklama'}] },
+  news: { section: 'news', fields: [{id:'title',label:'Başlık'},{id:'summary',label:'Özet'},{id:'date',label:'Tarih'},{id:'category',label:'Kategori'}] },
+  schedule: { section: 'lessons', fields: [{id:'className',label:'Sınıf'},{id:'subject',label:'Ders'},{id:'teacher',label:'Öğretmen'}] },
+  duty: { section: 'dutyTeachers', fields: [{id:'area',label:'Kat / Bölüm'},{id:'teacher',label:'Öğretmen'},{id:'timeRange',label:'Saat aralığı'}] },
+  staff: { section: 'staff', fields: [{id:'name',label:'Ad soyad'},{id:'role',label:'Görev'},{id:'branch',label:'Branş'},{id:'photoUrl',label:'Fotoğraf'}] },
+  calendar: { section: 'calendarEvents', fields: [{id:'title',label:'Etkinlik adı'},{id:'date',label:'Tarih'},{id:'location',label:'Yer'},{id:'description',label:'Açıklama'}] },
+  'dorm-menu': { section: 'dormMenus', fields: [{id:'date',label:'Tarih'},{id:'lunch',label:'Öğle menüsü'},{id:'lunchCalories',label:'Kalori'}] },
+  'dorm-duty': { section: 'dormDuties', fields: [{id:'teacher',label:'Öğretmen'},{id:'role',label:'Görev'},{id:'shift',label:'Vardiya'}] },
+};
 
 const META: Record<ContentTabKey, { title: string; subtitle: string }> = {
   announcements: { title: 'Duyurular', subtitle: 'Önem derecesine göre etiketlenen ve ekranda otomatik dönen duyurular.' },
@@ -69,7 +85,8 @@ const META: Record<ContentTabKey, { title: string; subtitle: string }> = {
   'dorm-duty': { title: 'Pansiyon Nöbetçi Öğretmenleri', subtitle: 'Pansiyon belletmen ve gece nöbeti listesi.' },
 };
 
-export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveLayout, onNotify }: Props) {
+export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveLayout, onNotify, requiredFields = {}, onUpdateRequiredFields }: Props) {
+  const isRequired = (section: keyof ContentData, field: string) => (requiredFields[section] ?? []).includes(field);
   const [busy, setBusy] = useState(false);
   const [quickPaste,setQuickPaste]=useState(false);
   const [dragPhotoId, setDragPhotoId] = useState<string | null>(null);
@@ -186,6 +203,21 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
         </div>
         {(['announcements','duty','dorm-menu','calendar'] as ContentTabKey[]).includes(activeTab)&&
           <button className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800" onClick={()=>setQuickPaste(true)}>Metin Yapıştırarak Ekle</button>}
+        {REQUIRED_FIELD_OPTIONS[activeTab] && onUpdateRequiredFields && <details className="w-full rounded-lg border border-slate-200 bg-white p-3">
+          <summary className="cursor-pointer text-xs font-semibold text-slate-700">Alan Ayarları · Zorunlu / İsteğe bağlı</summary>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs">
+            {REQUIRED_FIELD_OPTIONS[activeTab]!.fields.map((field) => {
+              const section = REQUIRED_FIELD_OPTIONS[activeTab]!.section;
+              const checked = (requiredFields[section] ?? []).includes(field.id);
+              return <label key={field.id} className="inline-flex items-center gap-1.5"><input type="checkbox" checked={checked} onChange={e=>{
+                const current = requiredFields[section] ?? [];
+                const next = e.target.checked ? [...current,field.id] : current.filter((id)=>id!==field.id);
+                void onUpdateRequiredFields({...requiredFields,[section]:next});
+              }} />{field.label} zorunlu</label>;
+            })}
+          </div>
+          <p className="mt-2 text-[11px] text-slate-500">İşaretli alan boşsa kaydetme uyarı verir. İsteğe bağlı alanlar boşken ekranda boş etiket gösterilmez.</p>
+        </details>}
       </div>
 
         {content[sectionMap[activeTab]].length===0 && <section className="rounded-xl border border-slate-200 bg-white p-5">
@@ -219,7 +251,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!annForm.title.trim()) return;
+              if (isRequired('announcements','title') && !annForm.title.trim()) return;
               const next = [
                 {
                   id: generateId('ann'),
@@ -242,7 +274,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
               <input
                 type="text"
-                required
+                required={isRequired('announcements','title')}
                 value={annForm.title}
                 onChange={(e) => setAnnForm({ ...annForm, title: e.target.value })}
                 placeholder="Duyuru başlığı"
@@ -267,7 +299,8 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             </div>
             <textarea
               rows={2}
-              value={annForm.body}
+              required={isRequired('announcements','body')}
+                value={annForm.body}
               onChange={(e) => setAnnForm({ ...annForm, body: e.target.value })}
               placeholder="Duyuru metni"
               className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
@@ -276,7 +309,8 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               <div className="flex items-center gap-4 text-xs">
                 <input
                   type="date"
-                  value={annForm.date}
+                  required={isRequired('announcements','date')}
+                value={annForm.date}
                   onChange={(e) => setAnnForm({ ...annForm, date: e.target.value })}
                   className="rounded-lg border border-slate-200 px-2.5 py-1.5"
                 />
@@ -452,6 +486,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                       if (!f) return;
                       const url = await handleUploadAsset(f, 'image');
                       if (!url) return;
+                      if ((isRequired('photos','title') && !photoTitle.trim()) || (isRequired('photos','caption') && !photoCaption.trim())) { onNotify('Fotoğraf başlığı veya açıklaması zorunlu. Önce alanı doldurun.', true); return; }
                       void onSaveSection('photos', [
                         ...orderedPhotos,
                         {
@@ -561,6 +596,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                             <button
                               type="button"
                               onClick={() => {
+                                if ((isRequired('photos','title') && !editPhotoTitle.trim()) || (isRequired('photos','caption') && !editPhotoCaption.trim())) { onNotify('Fotoğraf başlığı veya açıklaması zorunlu.',true); return; }
                                 void onSaveSection(
                                   'photos',
                                   orderedPhotos.map((x) =>
@@ -668,6 +704,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               <input
                 type="text"
                 value={videoTitle}
+                required={isRequired('videos','title')}
                 onChange={(e) => setVideoTitle(e.target.value)}
                 placeholder="Video başlığı"
                 className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
@@ -675,8 +712,9 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               <input
                 type="text"
                 value={videoDesc}
+                required={isRequired('videos','description')}
                 onChange={(e) => setVideoDesc(e.target.value)}
-                placeholder="Kısa açıklama (opsiyonel)"
+                placeholder="Kısa açıklama (isteğe bağlı)"
                 className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
               />
             </div>
@@ -692,6 +730,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                   if (!f) return;
                   const url = await handleUploadAsset(f, 'video');
                   if (!url) return;
+                  if (isRequired('videos','description') && !videoDesc.trim()) { onNotify('Video açıklaması zorunlu. Önce alanı doldurun.', true); return; }
                   void onSaveSection('videos', [
                     ...content.videos,
                     {
@@ -724,12 +763,14 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                         <div className="space-y-2">
                           <input
                             type="text"
+                            required={isRequired('videos','title')}
                             value={editVideoTitle}
                             onChange={(e) => setEditVideoTitle(e.target.value)}
                             className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
                           />
                           <input
                             type="text"
+                            required={isRequired('videos','description')}
                             value={editVideoDesc}
                             onChange={(e) => setEditVideoDesc(e.target.value)}
                             placeholder="Açıklama"
@@ -810,7 +851,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!newsForm.title.trim()) return;
+              if (isRequired('news','title') && !newsForm.title.trim()) return;
               void onSaveSection('news', [
                 {
                   id: generateId('news'),
@@ -832,7 +873,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <input
                 type="text"
-                required
+                required={isRequired('news','title')}
                 value={newsForm.title}
                 onChange={(e) => setNewsForm({ ...newsForm, title: e.target.value })}
                 placeholder="Haber başlığı"
@@ -840,6 +881,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               />
               <input
                 type="text"
+                required={isRequired('news','category')}
                 value={newsForm.category}
                 onChange={(e) => setNewsForm({ ...newsForm, category: e.target.value })}
                 placeholder="Kategori"
@@ -848,7 +890,8 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             </div>
             <textarea
               rows={2}
-              value={newsForm.summary}
+              required={isRequired('news','summary')}
+                value={newsForm.summary}
               onChange={(e) => setNewsForm({ ...newsForm, summary: e.target.value })}
               placeholder="Haber özeti"
               className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
@@ -857,7 +900,8 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <input
                   type="date"
-                  value={newsForm.date}
+                  required={isRequired('news','date')}
+                value={newsForm.date}
                   onChange={(e) => setNewsForm({ ...newsForm, date: e.target.value })}
                   className="rounded-lg border border-slate-200 px-2.5 py-1.5"
                 />
@@ -1027,7 +1071,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!lessonForm.subject.trim()) return;
+                if (isRequired('lessons','subject') && !lessonForm.subject.trim()) return;
                 void onSaveSection('lessons', [
                   ...content.lessons,
                   {
@@ -1056,6 +1100,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               />
               <input
                 type="text"
+                required={isRequired('lessons','className')}
                 value={lessonForm.className}
                 onChange={(e) => setLessonForm({ ...lessonForm, className: e.target.value })}
                 placeholder="Sınıf (9-A)"
@@ -1063,7 +1108,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               />
               <input
                 type="text"
-                required
+                required={isRequired('lessons','subject')}
                 value={lessonForm.subject}
                 onChange={(e) => setLessonForm({ ...lessonForm, subject: e.target.value })}
                 placeholder="Ders adı"
@@ -1071,6 +1116,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               />
               <input
                 type="text"
+                required={isRequired('lessons','teacher')}
                 value={lessonForm.teacher}
                 onChange={(e) => setLessonForm({ ...lessonForm, teacher: e.target.value })}
                 placeholder="Öğretmen"
@@ -1202,7 +1248,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!dutyForm.teacher.trim()) return;
+                if (isRequired('dutyTeachers','teacher') && !dutyForm.teacher.trim()) return;
                 void onSaveSection('dutyTeachers', [
                   ...content.dutyTeachers,
                   { id: generateId('duty'), day: dutyDay, ...dutyForm },
@@ -1214,6 +1260,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             >
               <input
                 type="text"
+                required={isRequired('dutyTeachers','area')}
                 value={dutyForm.area}
                 onChange={(e) => setDutyForm({ ...dutyForm, area: e.target.value })}
                 placeholder="Kat / Bölüm"
@@ -1221,7 +1268,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               />
               <input
                 type="text"
-                required
+                required={isRequired('dutyTeachers','teacher')}
                 value={dutyForm.teacher}
                 onChange={(e) => setDutyForm({ ...dutyForm, teacher: e.target.value })}
                 placeholder="Öğretmen adı"
@@ -1229,6 +1276,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               />
               <input
                 type="text"
+                required={isRequired('dutyTeachers','timeRange')}
                 value={dutyForm.timeRange}
                 onChange={(e) => setDutyForm({ ...dutyForm, timeRange: e.target.value })}
                 placeholder="Saat aralığı"
@@ -1276,14 +1324,15 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!staffForm.name.trim()) return;
+              if (isRequired('staff','name') && !staffForm.name.trim()) return;
+              if (isRequired('staff','photoUrl') && !staffForm.photoUrl) { onNotify('Öğretmen fotoğrafı zorunlu. Önce fotoğraf yükleyin.',true); return; }
               void onSaveSection('staff', [
                 ...content.staff,
                 {
                   id: generateId('st'),
                   name: staffForm.name.trim(),
-                  role: staffForm.role.trim() || 'Öğretmen',
-                  branch: staffForm.branch.trim() || 'Genel',
+                  role: staffForm.role.trim(),
+                  branch: staffForm.branch.trim(),
                   group: staffForm.group,
                   photoUrl: staffForm.photoUrl || undefined,
                   order: content.staff.length + 1,
@@ -1298,7 +1347,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <input
                 type="text"
-                required
+                required={isRequired('staff','name')}
                 value={staffForm.name}
                 onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })}
                 placeholder="Ad Soyad"
@@ -1306,6 +1355,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               />
               <input
                 type="text"
+                required={isRequired('staff','role')}
                 value={staffForm.role}
                 onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}
                 placeholder="Görev (Müdür, Fizik Öğr.)"
@@ -1313,6 +1363,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               />
               <input
                 type="text"
+                required={isRequired('staff','branch')}
                 value={staffForm.branch}
                 onChange={(e) => setStaffForm({ ...staffForm, branch: e.target.value })}
                 placeholder="Branş"
@@ -1364,7 +1415,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                   )}
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold text-slate-900">{m.name}</div>
-                    <div className="truncate text-xs text-slate-500">{m.role} · {m.branch}</div>
+                    <div className="truncate text-xs text-slate-500">{[m.role,m.branch].filter((value)=>value?.trim()).join(' · ')}</div>
                   </div>
                 </div>
                 <button
@@ -1386,7 +1437,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!evForm.title.trim()) return;
+              if (isRequired('calendarEvents','title') && !evForm.title.trim()) return;
               void onSaveSection('calendarEvents', [
                 ...content.calendarEvents,
                 { id: generateId('ev'), ...evForm, title: evForm.title.trim(), location: evForm.location.trim() || undefined },
@@ -1398,7 +1449,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
           >
             <input
               type="text"
-              required
+              required={isRequired('calendarEvents','title')}
               value={evForm.title}
               onChange={(e) => setEvForm({ ...evForm, title: e.target.value })}
               placeholder="Etkinlik / Sınav adı"
@@ -1406,10 +1457,14 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             />
             <input
               type="date"
+              required={isRequired('calendarEvents','date')}
               value={evForm.date}
               onChange={(e) => setEvForm({ ...evForm, date: e.target.value })}
               className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
             />
+            <input type="text" required={isRequired('calendarEvents','location')} value={evForm.location}
+              onChange={e=>setEvForm({...evForm,location:e.target.value})} placeholder="Yer (isteğe bağlı)"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm" />
             <select
               value={evForm.type}
               onChange={(e) => setEvForm({ ...evForm, type: e.target.value as CalendarEventType })}
@@ -1432,9 +1487,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               .map((ev) => (
                 <div key={ev.id} className="flex items-center justify-between gap-3 px-5 py-3">
                   <div className="flex items-center gap-3">
-                    <span className="tabular-nums rounded bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                      {ev.date}
-                    </span>
+                    {ev.date?.trim() && <span className="tabular-nums rounded bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{ev.date}</span>}
                     <div>
                       <div className="text-sm font-semibold text-slate-900">{ev.title}</div>
                       <div className="text-xs text-slate-500 capitalize">
@@ -1514,7 +1567,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                   date: exists?.date ?? getIsoDateString(),
                   dayOfWeek: menuDay,
                   lunch: splitList(menuForm.lunch),
-                  lunchCalories: Number(menuForm.lunchCalories) || undefined,
+                  lunchCalories: Number.isFinite(menuForm.lunchCalories) ? menuForm.lunchCalories : undefined,
                 };
                 const next = exists
                   ? content.dormMenus.map((m) => (m.dayOfWeek === menuDay ? updated : m))
@@ -1537,6 +1590,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                   />
                   <input
                     type="number"
+                    required={isRequired('dormMenus','lunchCalories')}
                     value={menuForm[meal.calKey as 'lunchCalories']}
                     onChange={(e) => setMenuForm({ ...menuForm, [meal.calKey]: Number(e.target.value) })}
                     placeholder="kcal"
@@ -1558,7 +1612,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!ddutyForm.teacher.trim()) return;
+              if (isRequired('dormDuties','teacher') && !ddutyForm.teacher.trim()) return;
               void onSaveSection('dormDuties', [
                 ...content.dormDuties,
                 { id: generateId('dduty'), ...ddutyForm, teacher: ddutyForm.teacher.trim() },
@@ -1579,7 +1633,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             </select>
             <input
               type="text"
-              required
+              required={isRequired('dormDuties','teacher')}
               value={ddutyForm.teacher}
               onChange={(e) => setDdutyForm({ ...ddutyForm, teacher: e.target.value })}
               placeholder="Öğretmen / Belletmen"
@@ -1587,6 +1641,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             />
             <input
               type="text"
+              required={isRequired('dormDuties','role')}
               value={ddutyForm.role}
               onChange={(e) => setDdutyForm({ ...ddutyForm, role: e.target.value })}
               placeholder="Görev"
@@ -1601,6 +1656,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             />
             <input
               type="text"
+              required={isRequired('dormDuties','shift')}
               value={ddutyForm.shift}
               onChange={(e) => setDdutyForm({ ...ddutyForm, shift: e.target.value })}
               placeholder="Saat"
@@ -1620,7 +1676,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                   </span>
                   <span className="font-semibold text-slate-900">{d.teacher}</span>
                   <span className="ml-2 text-xs text-slate-500">
-                    {d.role} · {d.floor} · {d.shift}
+                    {[d.role,d.floor,d.shift].filter((value)=>value?.trim()).join(' · ')}
                   </span>
                 </div>
                 <button

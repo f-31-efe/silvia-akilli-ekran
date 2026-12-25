@@ -396,8 +396,8 @@ export default function App() {
             style={{
               gridTemplateColumns: `repeat(${snapshot.layout.cols || 12}, minmax(0, 1fr))`,
               gridTemplateRows: `repeat(${snapshot.layout.rows || 8}, minmax(0, 1fr))`,
-              gap: `${snapshot.appearance.gapPx}px`,
-              padding: `${snapshot.appearance.gapPx}px`,
+              gap: 0,
+              padding: `${snapshot.appearance.gapPx / 2}px`,
             }}
           >
             {visibleWidgets.length === 0 ? (
@@ -427,6 +427,8 @@ export default function App() {
                   accent={resolved.accent}
                   radiusPx={snapshot.appearance.borderRadiusPx}
                   paddingPx={snapshot.appearance.cardPaddingPx}
+                  scale={(snapshot.appearance.contentScale ?? 1) * (snapshot.appearance.fontScale || 1)}
+                  gapPx={snapshot.appearance.gapPx}
                 />
               ))
             )}

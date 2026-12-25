@@ -44,32 +44,20 @@ export function NewsWidget({ news, widget, serverUrl, palette, accent }: Props) 
       {imgSrc && (
         <div className="relative h-[48%] min-h-[90px] w-full overflow-hidden rounded-lg" style={{ backgroundColor: palette.bgSecondary }}>
           <img src={imgSrc} alt={current.title} className="h-full w-full object-cover" />
-          <span
+          {current.category?.trim() && <span
             className="absolute left-2.5 top-2.5 rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
             style={{ backgroundColor: accent, color: palette.accentText }}
-          >
-            {current.category}
-          </span>
+          >{current.category}</span>}
         </div>
       )}
       <div className="flex flex-1 flex-col justify-between min-h-0">
         <div>
           <div className="flex items-center justify-between gap-2 text-[11px]" style={{ color: palette.textMuted }}>
             <span>{current.author || 'Dörtyol Fen Lisesi'}</span>
-            <span className="tabular-nums">{formatShortTurkishDate(current.date)}</span>
+            {current.date?.trim() && <span className="tabular-nums">{formatShortTurkishDate(current.date)}</span>}
           </div>
-          <h3
-            className="font-heading mt-1 line-clamp-2 font-semibold leading-snug"
-            style={{ color: palette.textPrimary, fontSize: 'calc(1rem * var(--font-scale))' }}
-          >
-            {current.title}
-          </h3>
-          <p
-            className="mt-1 line-clamp-3 leading-relaxed"
-            style={{ color: palette.textSecondary, fontSize: 'calc(0.84rem * var(--font-scale))' }}
-          >
-            {current.summary}
-          </p>
+          {current.title?.trim() && <h3 className="font-heading mt-1 line-clamp-2 font-semibold leading-snug" style={{ color: palette.textPrimary, fontSize: 'calc(1rem * var(--font-scale))' }}>{current.title}</h3>}
+          {current.summary?.trim() && <p className="mt-1 line-clamp-3 leading-relaxed" style={{ color: palette.textSecondary, fontSize: 'calc(0.84rem * var(--font-scale))' }}>{current.summary}</p>}
         </div>
 
         {activeNews.length > 1 && (

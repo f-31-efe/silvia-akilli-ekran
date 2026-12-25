@@ -210,6 +210,24 @@ export default function App() {
   };
 
   const handleSaveContent = async <K extends keyof ContentData>(section: K, items: ContentData[K]) => {
+    const required = snapshot?.appearance.requiredFields?.[section as keyof NonNullable<AppearanceConfig['requiredFields']>] ?? [];
+    const fieldLabels: Record<string,string> = { title:'Başlık', body:'Açıklama', date:'Tarih', summary:'Özet', category:'Kategori', className:'Sınıf', subject:'Ders', teacher:'Öğretmen', area:'Kat / Bölüm', timeRange:'Saat aralığı', name:'Ad soyad', role:'Görev', branch:'Branş', photoUrl:'Fotoğraf', location:'Yer', description:'Açıklama', lunch:'Öğle menüsü', lunchCalories:'Kalori', shift:'Vardiya' };
+    for (const field of required) {
+      const rows = Array.isArray(items) ? items as unknown[] : [];
+      const previousRows = (snapshot?.content[section] as unknown[] | undefined) ?? [];
+      const previousById = new Map(previousRows.map((row) => [String((row as Record<string, unknown>).id ?? ''), JSON.stringify(row)]));
+      const changedRows = rows.filter((row) => {
+        const id=String((row as Record<string, unknown>).id ?? '');
+        return !id || previousById.get(id) !== JSON.stringify(row);
+      });
+      const missing = changedRows.some((row) => {
+        const value = (row as Record<string, unknown>)[field];
+        if (Array.isArray(value)) return value.length === 0 || value.every((part) => !String(part ?? '').trim());
+        if (typeof value === 'number') return !Number.isFinite(value);
+        return value == null || String(value).trim() === '';
+      });
+      if (missing) { notify(`${fieldLabels[field] ?? field} alanı zorunlu. Boş kayıtları tamamlayın veya alanı isteğe bağlı yapın.`, true); return; }
+    }
     setSnapshot((prev) =>
       prev ? { ...prev, content: { ...prev.content, [section]: items } } : prev
     );
@@ -454,6 +472,9 @@ export default function App() {
               snapshot={snapshot}
               onSaveLayout={handleSaveLayout}
               onResetDefaults={handleResetDefaults} onPublish={()=>void handlePublish()}
+              onUpdateAppearance={handleUpdateAppearance}
+              requiredFields={snapshot.appearance.requiredFields}
+              onUpdateRequiredFields={async (value) => handleUpdateAppearance({ requiredFields: value })}
             />
           )}
           {tab === 'appearance' && (
@@ -502,6 +523,8 @@ export default function App() {
               onSaveSection={handleSaveContent}
               onSaveLayout={handleSaveLayout}
               onNotify={notify}
+              requiredFields={snapshot.appearance.requiredFields}
+              onUpdateRequiredFields={async (value) => handleUpdateAppearance({ requiredFields: value })}
             />
           )}
           </Suspense>

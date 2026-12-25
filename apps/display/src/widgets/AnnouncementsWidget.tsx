@@ -80,27 +80,18 @@ export function AnnouncementsWidget({ items, widget, palette, accent }: Props) {
                   >
                     {PRIORITY_LABEL[item.priority]}
                   </span>
-                  <span className="text-[11px] font-medium" style={{ color: palette.textMuted }}>
-                    {item.category}
-                  </span>
+                  {item.category?.trim() && <span className="text-[11px] font-medium" style={{ color: palette.textMuted }}>{item.category}</span>}
                   {item.pinned && <Pin className="h-3 w-3" style={{ color: accent }} />}
                 </div>
-                <span className="tabular-nums text-[11px]" style={{ color: palette.textMuted }}>
-                  {formatShortTurkishDate(item.date)}
-                </span>
+                {item.date?.trim() && <span className="tabular-nums text-[11px]" style={{ color: palette.textMuted }}>{formatShortTurkishDate(item.date)}</span>}
               </div>
-              <h3
-                className="font-heading break-words font-semibold leading-snug"
-                style={{ color: palette.textPrimary, fontSize: 'calc(0.98rem * var(--font-scale))' }}
-              >
-                {item.title}
-              </h3>
-              <p
+              {item.title?.trim() && <h3 className="font-heading break-words font-semibold leading-snug" style={{ color: palette.textPrimary, fontSize: 'calc(0.98rem * var(--font-scale))' }}>{item.title}</h3>}
+              {item.body?.trim() && <p
                 className="mt-1 break-words leading-relaxed"
                 style={{ color: palette.textSecondary, fontSize: 'calc(0.84rem * var(--font-scale))' }}
               >
                 {item.body}
-              </p>
+              </p>}
             </article>
           );
         })}

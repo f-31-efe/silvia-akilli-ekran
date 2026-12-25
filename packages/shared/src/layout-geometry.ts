@@ -3,7 +3,8 @@ import type { LayoutConfig, WidgetConfig } from './types.js';
 export function inspectLayout(layout: LayoutConfig) {
   const { cols, rows } = layout;
   const active = layout.widgets.filter(w => w.visible);
-  const outside = active.filter(w => ![w.x,w.y,w.w,w.h].every(Number.isInteger) ||
+  const isHalfCell = (n:number) => Number.isFinite(n) && Math.abs(n*2-Math.round(n*2)) < 1e-8;
+  const outside = active.filter(w => ![w.x,w.y,w.w,w.h].every(isHalfCell) ||
     w.x < 0 || w.y < 0 || w.w < 1 || w.h < 1 || w.x+w.w > cols || w.y+w.h > rows).map(w=>w.id);
   const overlapping = new Set<string>();
   for (let i=0;i<active.length;i++) for(let j=i+1;j<active.length;j++) {

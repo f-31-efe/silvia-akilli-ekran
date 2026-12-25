@@ -19,6 +19,8 @@ export const DEFAULT_BRANDING: BrandingConfig = {
 };
 
 export const DEFAULT_APPEARANCE: AppearanceConfig = {
+  contentScale: 1,
+  requiredFields: { announcements:['title'], news:['title'], lessons:['subject'], dutyTeachers:['teacher'], staff:['name'], calendarEvents:['title'], dormDuties:['teacher'] },
   themeId: 'classic-academic',
   headingFont: 'source-serif',
   bodyFont: 'ibm-plex',

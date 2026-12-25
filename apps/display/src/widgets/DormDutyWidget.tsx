@@ -48,19 +48,17 @@ export function DormDutyWidget({ duties, now, palette, accent }: Props) {
             className="flex flex-1 flex-col justify-center rounded-lg border px-3 py-2"
             style={{ backgroundColor: palette.surfaceElevated, borderColor: palette.border }}
           >
-            <div className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: accent }}>
-              {d.floor || d.role}
-            </div>
+            {(d.floor?.trim() || d.role?.trim()) && <div className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: accent }}>{d.floor?.trim() || d.role}</div>}
             <div
               className="truncate font-semibold leading-tight mt-0.5"
               style={{ color: palette.textPrimary, fontSize: 'calc(0.9rem * var(--font-scale))' }}
             >
               {d.teacher}
             </div>
-            <div className="flex items-center justify-between gap-1 mt-0.5 text-[10px]" style={{ color: palette.textMuted }}>
-              <span className="truncate">{d.role}</span>
-              <span className="tabular-nums shrink-0">{d.shift}</span>
-            </div>
+            {(d.role?.trim() || d.shift?.trim()) && <div className="flex items-center justify-between gap-1 mt-0.5 text-[10px]" style={{ color: palette.textMuted }}>
+              {d.role?.trim() && <span className="truncate">{d.role}</span>}
+              {d.shift?.trim() && <span className="tabular-nums shrink-0">{d.shift}</span>}
+            </div>}
           </div>
         ))}
       </div>

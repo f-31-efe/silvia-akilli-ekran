@@ -174,6 +174,13 @@ export interface WidgetConfig {
     scrollSpeed?: 'slow' | 'medium' | 'fast';
     lessonView?: 'grid' | 'list';
     maxItems?: number;
+    showTitle?: boolean;
+    showIcon?: boolean;
+    fontScale?: number;
+    backgroundOpacity?: number;
+    accentOverride?: string;
+    paddingPx?: number;
+    gapPx?: number;
   };
 }
 
@@ -279,6 +286,8 @@ export interface LayoutPreset {
 }
 export interface AppearanceConfig {
   hideEmptyWidgets?: boolean;
+  contentScale?: number;
+  requiredFields?: Partial<Record<keyof ContentData, string[]>>;
   blurPx?: number;
   floatingBars?: boolean;
   presets?: LayoutPreset[];

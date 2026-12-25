@@ -54,9 +54,7 @@ export function DutyTeachersWidget({ entries, now, palette, accent }: Props) {
             style={{ backgroundColor: palette.surfaceElevated, borderColor: palette.border }}
           >
             <div className="min-w-0">
-              <div className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: accent }}>
-                {entry.area}
-              </div>
+              {entry.area?.trim() && <div className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: accent }}>{entry.area}</div>}
               <div
                 className="truncate font-semibold leading-tight mt-0.5"
                 style={{ color: palette.textPrimary, fontSize: 'calc(0.95rem * var(--font-scale))' }}

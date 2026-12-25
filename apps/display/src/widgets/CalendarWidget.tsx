@@ -52,9 +52,8 @@ export function CalendarWidget({ events, widget, now, palette, accent }: Props) 
   return (
     <div className="flex h-full flex-col gap-2 overflow-hidden">
       {upcoming.map((ev) => {
-        const diff = daysUntil(ev.date, now);
-        const diffLabel =
-          diff === 0 ? 'Bugün' : diff === 1 ? 'Yarın' : diff > 1 ? `${diff} gün` : 'Geçti';
+        const diff = ev.date?.trim() ? daysUntil(ev.date, now) : null;
+        const diffLabel = diff == null ? '' : diff === 0 ? 'Bugün' : diff === 1 ? 'Yarın' : diff > 1 ? `${diff} gün` : 'Geçti';
         const bs = badgeStyle(ev.type);
         return (
           <div
@@ -62,15 +61,10 @@ export function CalendarWidget({ events, widget, now, palette, accent }: Props) 
             className="flex flex-1 items-center gap-3 rounded-lg border px-3 py-2"
             style={{ backgroundColor: palette.surfaceElevated, borderColor: palette.border }}
           >
-            <div
-              className="flex h-11 w-14 shrink-0 flex-col items-center justify-center rounded-md text-center"
-              style={{ backgroundColor: palette.accentSoft, color: accent }}
-            >
-              <span className="tabular-nums text-xs font-bold leading-tight">
-                {formatShortTurkishDate(ev.date)}
-              </span>
-              <span className="tabular-nums text-[10px] opacity-80">{diffLabel}</span>
-            </div>
+            {ev.date?.trim() && <div className="flex h-11 w-14 shrink-0 flex-col items-center justify-center rounded-md text-center" style={{ backgroundColor: palette.accentSoft, color: accent }}>
+              <span className="tabular-nums text-xs font-bold leading-tight">{formatShortTurkishDate(ev.date)}</span>
+              {diffLabel && <span className="tabular-nums text-[10px] opacity-80">{diffLabel}</span>}
+            </div>}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span
@@ -85,12 +79,7 @@ export function CalendarWidget({ events, widget, now, palette, accent }: Props) 
                   </span>
                 )}
               </div>
-              <div
-                className="truncate font-semibold leading-tight mt-0.5"
-                style={{ color: palette.textPrimary, fontSize: 'calc(0.9rem * var(--font-scale))' }}
-              >
-                {ev.title}
-              </div>
+              {ev.title?.trim() && <div className="truncate font-semibold leading-tight mt-0.5" style={{ color: palette.textPrimary, fontSize: 'calc(0.9rem * var(--font-scale))' }}>{ev.title}</div>}
             </div>
           </div>
         );

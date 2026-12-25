@@ -1,6 +1,6 @@
-import {memo, type ReactNode} from 'react';
+import {memo, type CSSProperties, type ReactNode} from 'react';
 import {AutoScroll} from './AutoScroll';
-import {hasWidgetContent} from '@silvia/shared';
+import {hasWidgetContent, WIDGET_CATALOG} from '@silvia/shared';
 import {
   Bell,
   BookOpen,
@@ -52,6 +52,8 @@ interface Props {
   accent: string;
   radiusPx: number;
   paddingPx: number;
+  scale: number;
+  gapPx: number;
 }
 
 function WidgetCardView({
@@ -63,8 +65,13 @@ function WidgetCardView({
   accent,
   radiusPx,
   paddingPx,
+  scale,
+  gapPx,
 }: Props) {
   const isMedia = widget.type === 'photos' || widget.type === 'videos';
+  const widgetAccent = widget.settings?.accentOverride || accent;
+  const widgetScale = scale * (widget.settings?.fontScale ?? 1);
+  const widgetTitle = widget.title.trim() || WIDGET_CATALOG.find((item) => item.type === widget.type)?.label || 'Panel';
 
   const renderContent = () => {
     switch (widget.type) {
@@ -74,7 +81,7 @@ function WidgetCardView({
             items={content.announcements}
             widget={widget}
             palette={palette}
-            accent={accent}
+            accent={widgetAccent}
           />
         );
       case 'live-schedule':
@@ -85,7 +92,7 @@ function WidgetCardView({
             bellSchedule={content.bellSchedule}
             now={now}
             palette={palette}
-            accent={accent}
+            accent={widgetAccent}
           />
         );
       case 'photos':
@@ -95,7 +102,7 @@ function WidgetCardView({
             widget={widget}
             serverUrl={serverUrl}
             palette={palette}
-            accent={accent}
+            accent={widgetAccent}
           />
         );
       case 'videos':
@@ -114,7 +121,7 @@ function WidgetCardView({
             widget={widget}
             serverUrl={serverUrl}
             palette={palette}
-            accent={accent}
+            accent={widgetAccent}
           />
         );
       case 'duty-teachers':
@@ -123,7 +130,7 @@ function WidgetCardView({
             entries={content.dutyTeachers}
             now={now}
             palette={palette}
-            accent={accent}
+            accent={widgetAccent}
           />
         );
       case 'staff':
@@ -133,7 +140,7 @@ function WidgetCardView({
             widget={widget}
             serverUrl={serverUrl}
             palette={palette}
-            accent={accent}
+            accent={widgetAccent}
           />
         );
       case 'calendar':
@@ -143,7 +150,7 @@ function WidgetCardView({
             widget={widget}
             now={now}
             palette={palette}
-            accent={accent}
+            accent={widgetAccent}
           />
         );
       case 'dorm-menu':
@@ -153,7 +160,7 @@ function WidgetCardView({
             widget={widget}
             now={now}
             palette={palette}
-            accent={accent}
+            accent={widgetAccent}
           />
         );
       case 'dorm-duty':
@@ -162,7 +169,7 @@ function WidgetCardView({
             duties={content.dormDuties}
             now={now}
             palette={palette}
-            accent={accent}
+            accent={widgetAccent}
           />
         );
       default:
@@ -177,29 +184,31 @@ function WidgetCardView({
         gridColumn: `${widget.x + 1} / span ${widget.w}`,
         gridRow: `${widget.y + 1} / span ${widget.h}`,
         zIndex: widget.zIndex,
-        backgroundColor: palette.surface,
-        borderColor: palette.border,
+        backgroundColor: `color-mix(in srgb, ${palette.surface} ${widget.settings?.backgroundOpacity ?? 100}%, transparent)`,
+        borderColor: widget.settings?.accentOverride || palette.border,
+        margin: `${(widget.settings?.gapPx ?? gapPx) / 2}px`,
+        '--font-scale': String(widgetScale),
         borderRadius: `${radiusPx}px`,
         boxShadow: palette.isDark
           ? '0 1px 0 rgba(255,255,255,0.03)'
           : '0 1px 2px rgba(15, 23, 42, 0.04)',
-      }}
+      } as CSSProperties}
     >
       {/* Kart başlığı */}
-      <div
+      {widget.settings?.showTitle !== false && <div
         className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-2.5"
         style={{
           borderColor: palette.border,
-          backgroundColor: palette.isDark ? palette.surfaceElevated : palette.surface,
+          backgroundColor: `color-mix(in srgb, ${palette.isDark ? palette.surfaceElevated : palette.surface} ${widget.settings?.backgroundOpacity ?? 100}%, transparent)`,
         }}
       >
         <div className="flex min-w-0 items-center gap-2">
-          <span
+          {widget.settings?.showIcon !== false && <span
             className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
-            style={{ backgroundColor: palette.accentSoft, color: accent }}
+            style={{ backgroundColor: palette.accentSoft, color: widgetAccent }}
           >
             {WIDGET_ICONS[widget.type]}
-          </span>
+          </span>}
           <h2
             className="font-heading font-semibold tracking-tight leading-snug"
             style={{
@@ -207,21 +216,21 @@ function WidgetCardView({
               overflowWrap: 'anywhere',
               fontSize: 'calc(0.9rem * var(--font-scale))',
             }}
-            title={widget.title}
+            title={widgetTitle}
           >
-            {widget.title}
+            {widgetTitle}
           </h2>
         </div>
         <span
           className="hidden h-1.5 w-6 shrink-0 rounded-full opacity-75 2xl:block"
-          style={{ backgroundColor: accent }}
+          style={{ backgroundColor: widgetAccent }}
         />
-      </div>
+      </div>}
 
       {/* İçerik gövdesi */}
       <div
         className="min-h-0 flex-1 overflow-hidden"
-        style={{ padding: isMedia ? `${Math.max(6, Math.round(paddingPx * 0.5))}px` : `${paddingPx}px` }}
+        style={{ padding: isMedia ? `${Math.max(6, Math.round((widget.settings?.paddingPx ?? paddingPx) * 0.5))}px` : `${widget.settings?.paddingPx ?? paddingPx}px`, zoom: widgetScale }}
       >
         {!hasWidgetContent(widget.type,content) ? <div className="flex h-full items-center justify-center text-center text-sm"
           style={{color:palette.textMuted}}>Bu modül için henüz içerik eklenmedi.</div> : isMedia ? renderContent() : <AutoScroll enabled={widget.settings?.autoScroll !== false}
@@ -234,6 +243,6 @@ function WidgetCardView({
 export const WidgetCard = memo(WidgetCardView, (a,b) =>
   a.widget === b.widget && a.content === b.content && a.palette === b.palette &&
   a.accent === b.accent && a.serverUrl === b.serverUrl && a.radiusPx === b.radiusPx &&
-  a.paddingPx === b.paddingPx && (a.widget.type === 'live-schedule'
+  a.paddingPx === b.paddingPx && a.scale === b.scale && a.gapPx === b.gapPx && (a.widget.type === 'live-schedule'
     ? a.now.getTime() === b.now.getTime() : a.now.toDateString() === b.now.toDateString())
 );

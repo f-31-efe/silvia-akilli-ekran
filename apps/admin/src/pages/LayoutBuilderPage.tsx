@@ -17,7 +17,9 @@ import {
   GRID_ROWS,
   getThemeDefinition,
   WIDGET_CATALOG,
+  type AppearanceConfig,
   type BoardSnapshot,
+  type ContentData,
   type LayoutConfig,
   type WidgetConfig,
 } from '@silvia/shared';
@@ -27,6 +29,9 @@ interface Props {
   onSaveLayout: (layout: LayoutConfig) => Promise<void>;
   onResetDefaults: () => Promise<void>;
   onPublish:()=>void;
+  onUpdateAppearance: (patch: Partial<AppearanceConfig>) => Promise<void>;
+  requiredFields?: AppearanceConfig['requiredFields'];
+  onUpdateRequiredFields?: (value: NonNullable<AppearanceConfig['requiredFields']>) => Promise<void>;
 }
 
 type DragState = {
@@ -42,7 +47,7 @@ type DragState = {
   cellH: number;
 };
 
-export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPublish }: Props) {
+export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPublish, onUpdateAppearance, requiredFields = {}, onUpdateRequiredFields }: Props) {
   const [layout, setLayout] = useState<LayoutConfig>(snapshot.layout);
   const [selectedId, setSelectedId] = useState<string | null>(
     snapshot.layout.widgets.find((w) => w.visible)?.id ?? snapshot.layout.widgets[0]?.id ?? null
@@ -53,6 +58,8 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
   const past=useRef<LayoutConfig[]>([]), future=useRef<LayoutConfig[]>([]);
   const dragOriginal=useRef<LayoutConfig|null>(null);
   const [message,setMessage]=useState('');
+  const [zoom,setZoom]=useState(100);
+  const [showGuides,setShowGuides]=useState(true);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const layoutRef = useRef<LayoutConfig>(layout);
   layoutRef.current = layout;
@@ -177,6 +184,49 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
     void commitLayout(next);setMessage('Tüm paneller düzgün hizalandı.');
   };
   const selected = layout.widgets.find((w) => w.id === selectedId) ?? null;
+  const selectedFieldSettings: Partial<Record<WidgetConfig['type'], { section: keyof ContentData; fields: { id: string; label: string }[] }>> = {
+    announcements:{section:'announcements',fields:[{id:'title',label:'Başlık'},{id:'body',label:'Açıklama'},{id:'date',label:'Tarih'}]},
+    news:{section:'news',fields:[{id:'title',label:'Başlık'},{id:'summary',label:'Özet'},{id:'date',label:'Tarih'}]},
+    staff:{section:'staff',fields:[{id:'name',label:'Ad soyad'},{id:'role',label:'Görev'},{id:'branch',label:'Branş'},{id:'photoUrl',label:'Fotoğraf'}]},
+    'dorm-menu':{section:'dormMenus',fields:[{id:'date',label:'Tarih'},{id:'lunch',label:'Öğle menüsü'},{id:'lunchCalories',label:'Kalori'}]},
+    'dorm-duty':{section:'dormDuties',fields:[{id:'teacher',label:'Öğretmen'},{id:'role',label:'Görev'},{id:'shift',label:'Vardiya'}]},
+    'duty-teachers':{section:'dutyTeachers',fields:[{id:'area',label:'Kat / Bölüm'},{id:'teacher',label:'Öğretmen'},{id:'timeRange',label:'Saat aralığı'}]},
+    calendar:{section:'calendarEvents',fields:[{id:'title',label:'Etkinlik adı'},{id:'date',label:'Tarih'},{id:'location',label:'Yer'}]},
+    photos:{section:'photos',fields:[{id:'title',label:'Başlık'},{id:'caption',label:'Açıklama'}]},
+    videos:{section:'videos',fields:[{id:'title',label:'Başlık'},{id:'description',label:'Açıklama'}]},
+    'live-schedule':{section:'lessons',fields:[{id:'className',label:'Sınıf'},{id:'subject',label:'Ders'},{id:'teacher',label:'Öğretmen'}]},
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!selectedId || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
+      const target = event.target as HTMLElement | null;
+      if (target && ['INPUT','TEXTAREA','SELECT'].includes(target.tagName)) return;
+      const current = layoutRef.current.widgets.find((w) => w.id === selectedId);
+      if (!current) return;
+      event.preventDefault();
+      const step = event.shiftKey ? 0.5 : 1;
+      const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
+      const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
+      const next = { ...layoutRef.current, widgets: layoutRef.current.widgets.map((w) => w.id === selectedId
+        ? { ...w, x: Math.max(0, Math.min(cols - w.w, w.x + dx)), y: Math.max(0, Math.min(rows - w.h, w.y + dy)) } : w) };
+      void commitLayout(next);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedId, cols, rows, onSaveLayout]);
+
+  const setGridResolution = (nextCols: number) => {
+    const nextRows = Math.round(nextCols * 2 / 3);
+    const sx = nextCols / cols;
+    const sy = nextRows / rows;
+    const next = { ...layoutRef.current, cols: nextCols, rows: nextRows, widgets: layoutRef.current.widgets.map((w) => {
+      const wWidth = Math.max(1, Math.min(nextCols, Math.round(w.w * sx)));
+      const wHeight = Math.max(1, Math.min(nextRows, Math.round(w.h * sy)));
+      return { ...w, x: Math.max(0, Math.min(nextCols - wWidth, Math.round(w.x * sx))), y: Math.max(0, Math.min(nextRows - wHeight, Math.round(w.y * sy))), w: wWidth, h: wHeight };
+    }) };
+    void commitLayout(next);
+  };
 
   return (
     <div className="space-y-6">
@@ -208,6 +258,19 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
         <button className="rounded border px-3 py-2" onClick={()=>void commitLayout(layoutRef.current,false)}>Taslağı Kaydet</button>
         <button className="rounded bg-blue-700 px-3 py-2 text-white" onClick={onPublish}>Ekranlara Yayınla</button>
       </div>
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
+        <span className="font-semibold text-slate-700">Tuval yakınlaştırma</span>
+        {[50,75,100,125].map((value) => <button key={value} type="button" onClick={() => setZoom(value)} className={`rounded border px-2 py-1 ${zoom===value?'border-blue-600 bg-blue-50 text-blue-700':'border-slate-200'}`}>%{value}</button>)}
+        <button type="button" onClick={() => setZoom(100)} className="rounded border px-2 py-1">Ekrana Sığdır</button>
+        <input aria-label="Tuval yakınlaştırma yüzdesi" type="range" min={50} max={150} step={5} value={zoom} onChange={e=>setZoom(Number(e.target.value))} />
+        <span className="tabular-nums">%{zoom}</span>
+        <span className="mx-1 h-5 border-l" />
+        <span className="font-semibold text-slate-700">Izgara</span>
+        {[12,16,24].map((value) => <button key={value} type="button" onClick={() => setGridResolution(value)} className={`rounded border px-2 py-1 ${cols===value?'border-blue-600 bg-blue-50 text-blue-700':'border-slate-200'}`}>{value} sütun</button>)}
+        <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={showGuides} onChange={e=>setShowGuides(e.target.checked)} />Kılavuz çizgileri</label>
+        <label className="inline-flex items-center gap-1.5">Dış boşluk (px)<input type="number" min={0} max={48} value={snapshot.appearance.gapPx} onChange={e=>void onUpdateAppearance({gapPx:Math.max(0,Math.min(48,Number(e.target.value)))})} className="w-16 rounded border px-1.5 py-1" /></label>
+        <label className="inline-flex items-center gap-1.5">İç boşluk (px)<input type="number" min={0} max={48} value={snapshot.appearance.cardPaddingPx} onChange={e=>void onUpdateAppearance({cardPaddingPx:Math.max(0,Math.min(48,Number(e.target.value)))})} className="w-16 rounded border px-1.5 py-1" /></label>
+      </div>
       {(problem.size>0 || message) && <div role="status" className={`rounded-lg border p-3 text-sm ${problem.size?'border-orange-400 bg-orange-50 text-orange-900':'bg-green-50 text-green-900'}`}>
         {problem.size>0 ? [issues.overlapping.length && `${issues.overlapping.length} kart çakışıyor`,
           issues.outside.length && `${issues.outside.length} kart ekran dışına taşıyor`].filter(Boolean).join(' · ') : message}
@@ -215,7 +278,7 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Sol/Orta: İnteraktif 12x8 Tuval */}
         <div className="space-y-4 xl:col-span-8">
-          <div className="overflow-hidden rounded-xl border border-slate-300 bg-slate-900 p-3 shadow-sm">
+          <div className="overflow-auto rounded-xl border border-slate-300 bg-slate-900 p-3 shadow-sm">
             {/* Üst bilgi çubuğu simülasyonu */}
             {layout.header.visible && (
               <div
@@ -234,12 +297,12 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
             {/* 12x8 Grid tuvali */}
             <div
               ref={canvasRef}
-              className="relative aspect-video w-full select-none rounded-md"
+              className="relative aspect-video select-none rounded-md"
               style={{
+                width: `${zoom}%`,
                 backgroundColor: theme.palette.bg,
-                backgroundImage:
-                  dragState ? 'linear-gradient(to right, rgba(37,99,235,0.5) 1px, transparent 1px), linear-gradient(to bottom, rgba(37,99,235,0.5) 1px, transparent 1px)' :
-                    'linear-gradient(to right, rgba(100,116,139,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(100,116,139,0.18) 1px, transparent 1px)',
+                backgroundImage: showGuides ? (dragState ? 'linear-gradient(to right, rgba(37,99,235,0.5) 1px, transparent 1px), linear-gradient(to bottom, rgba(37,99,235,0.5) 1px, transparent 1px)' :
+                    'linear-gradient(to right, rgba(100,116,139,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(100,116,139,0.18) 1px, transparent 1px)') : undefined,
                 backgroundSize: `${100 / cols}% ${100 / rows}%`,
               }}
             >
@@ -490,7 +553,7 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="truncate font-semibold text-slate-800">{w.title}</div>
+                      <div className="truncate font-semibold text-slate-800">{w.title.trim() || WIDGET_CATALOG.find((m) => m.type === w.type)?.label || 'Panel'}</div>
                       <div className="text-[10px] text-slate-500">
                         {WIDGET_CATALOG.find((m) => m.type === w.type)?.label} · {w.w}×{w.h}
                       </div>
@@ -538,19 +601,47 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
               <div className="grid grid-cols-4 gap-2 text-xs">
                 {(['x', 'y', 'w', 'h'] as const).map((field) => (
                   <label key={field} className="block text-slate-500 uppercase">
-                    {field}
+                    {({x:'X (sütun)',y:'Y (satır)',w:'Genişlik',h:'Yükseklik'} as const)[field]}
                     <input
                       type="number"
                       min={field === 'x' || field === 'y' ? 0 : 1}
-                      max={field === 'x' || field === 'w' ? cols : rows}
+                      max={field === 'x' ? cols-selected.w : field === 'y' ? rows-selected.h : field === 'w' ? cols-selected.x : rows-selected.y}
+                      step={0.5}
                       value={selected[field]}
-                      onChange={(e) => updateWidget(selected.id, { [field]: Number(e.target.value) })}
+                      onChange={(e) => {
+                        const value=Number(e.target.value); if (!Number.isFinite(value)) return;
+                        const max=field==='x'?cols-selected.w:field==='y'?rows-selected.h:field==='w'?cols-selected.x:rows-selected.y;
+                        updateWidget(selected.id,{[field]:Math.max(field==='x'||field==='y'?0:1,Math.min(max,value))});
+                      }}
                       className="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-slate-900"
                     />
                   </label>
                 ))}
               </div>
 
+              <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-3 text-xs">
+                <label className="flex items-center gap-2"><input type="checkbox" checked={selected.settings?.showTitle !== false} onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,showTitle:e.target.checked}})} />Panel başlığını göster</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={selected.settings?.showIcon !== false} onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,showIcon:e.target.checked}})} />Başlık ikonunu göster</label>
+                <label className="text-slate-600">Yazı ölçeği · %{Math.round((selected.settings?.fontScale ?? 1)*100)}<input type="range" min={0.8} max={1.4} step={0.05} value={selected.settings?.fontScale ?? 1} onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,fontScale:Number(e.target.value)}})} className="mt-1 w-full" /></label>
+                <label className="text-slate-600">Zemin opaklığı · %{selected.settings?.backgroundOpacity ?? 100}<input type="range" min={35} max={100} step={5} value={selected.settings?.backgroundOpacity ?? 100} onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,backgroundOpacity:Number(e.target.value)}})} className="mt-1 w-full" /></label>
+                <label className="text-slate-600">İç boşluk (px)<input type="number" min={0} max={48} value={selected.settings?.paddingPx ?? snapshot.appearance.cardPaddingPx} onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,paddingPx:Math.max(0,Math.min(48,Number(e.target.value)))}})} className="mt-1 w-full rounded border p-1" /></label>
+                <label className="text-slate-600">Panel aralığı (px)<input type="number" min={0} max={32} value={selected.settings?.gapPx ?? snapshot.appearance.gapPx} onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,gapPx:Math.max(0,Math.min(32,Number(e.target.value)))}})} className="mt-1 w-full rounded border p-1" /></label>
+                <label className="col-span-2 flex items-center gap-2 text-slate-600">Panel vurgu rengi <input type="color" value={selected.settings?.accentOverride || accent} onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,accentOverride:e.target.value}})} /><button type="button" className="underline" onClick={()=>updateWidget(selected.id,{settings:{...selected.settings,accentOverride:undefined}})}>Varsayılanı kullan</button></label>
+              </div>
+              {selectedFieldSettings[selected.type] && onUpdateRequiredFields && <div className="rounded-lg border border-slate-200 p-3">
+                <h4 className="text-xs font-semibold">Alan Ayarları <HelpTip text="Bu modülün içerik kayıtlarında hangi alanların boş bırakılamayacağını seçin."/></h4>
+                <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                  {selectedFieldSettings[selected.type]!.fields.map((field)=>{
+                    const section=selectedFieldSettings[selected.type]!.section;
+                    const checked=(requiredFields[section]??[]).includes(field.id);
+                    return <label key={field.id} className="flex items-center gap-1.5"><input type="checkbox" checked={checked} onChange={e=>{
+                      const current=requiredFields[section]??[];
+                      const next=e.target.checked?[...current,field.id]:current.filter((id)=>id!==field.id);
+                      void onUpdateRequiredFields({...requiredFields,[section]:next});
+                    }}/>{field.label}</label>;
+                  })}
+                </div>
+              </div>}
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -569,12 +660,18 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
               </div>
 
               {selected.type !== 'photos' && selected.type !== 'videos' && <div className="space-y-2 text-xs">
-                <label className="flex items-center gap-2"><input type="checkbox" checked={selected.settings?.autoScroll !== false}
-                  onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,autoScroll:e.target.checked}})}/> Otomatik kaydırma <HelpTip text="İçerik karta sığmadığında yavaşça kaydırır."/></label>
-                <select className="w-full rounded border p-2" value={selected.settings?.scrollSpeed??'medium'}
-                  onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,scrollSpeed:e.target.value as 'slow'|'medium'|'fast'}})}>
-                  <option value="slow">Yavaş</option><option value="medium">Orta</option><option value="fast">Hızlı</option>
-                </select><HelpTip text="Yavaş, orta veya hızlı kaydırma seçin. İçerik karta sığarsa hareket etmez."/>
+                <label className="block text-xs text-slate-600">Otomatik kaydırma
+                  <select className="mt-1 w-full rounded border p-2" value={selected.settings?.autoScroll == null ? 'default' : selected.settings.autoScroll ? 'on' : 'off'}
+                    onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,autoScroll:e.target.value==='default'?undefined:e.target.value==='on'}})}>
+                    <option value="default">Varsayılanı kullan</option><option value="on">Açık</option><option value="off">Kapalı</option>
+                  </select>
+                </label>
+                <label className="block text-xs text-slate-600">Kaydırma hızı
+                  <select className="mt-1 w-full rounded border p-2" value={selected.settings?.scrollSpeed??'default'}
+                    onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,scrollSpeed:e.target.value==='default'?undefined:e.target.value as 'slow'|'medium'|'fast'}})}>
+                    <option value="default">Varsayılanı kullan</option><option value="slow">Yavaş</option><option value="medium">Orta</option><option value="fast">Hızlı</option>
+                  </select>
+                </label>
                 {selected.type==='live-schedule'&&<label className="text-xs">Ders görünümü <HelpTip text="Izgara kartları, Liste sınıfları hizalı satırlar halinde gösterir."/><select className="w-full rounded border p-2" value={selected.settings?.lessonView??'grid'}
                   onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,lessonView:e.target.value as 'grid'|'list'}})}>
                   <option value="grid">Kart ızgara</option><option value="list">Liste (otomatik kaydırmalı)</option>

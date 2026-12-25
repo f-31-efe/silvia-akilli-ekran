@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import {
   Bell,
   BookOpen,
@@ -21,6 +21,7 @@ import {
   type BoardSnapshot,
   type WidgetConfig,
   type WidgetType,
+  WIDGET_CATALOG,
 } from '@silvia/shared';
 import { resolveAdminMediaUrl } from '../lib/api';
 
@@ -61,11 +62,13 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
   const todayDay = getTurkishDayOfWeek();
   const displayDay = todayDay === 'cumartesi' || todayDay === 'pazar' ? 'pazartesi' : todayDay;
 
+  const globalScale = (snapshot.appearance.contentScale ?? 1) * (snapshot.appearance.fontScale || 1);
   const visibleWidgets = snapshot.layout.widgets
     .filter((w) => w.visible)
     .sort((a, b) => a.zIndex - b.zIndex);
 
   const renderWidgetSnippet = (w: WidgetConfig) => {
+    const widgetAccent = w.settings?.accentOverride || accent;
     const c = snapshot.content;
     switch (w.type) {
       case 'announcements': {
@@ -78,8 +81,8 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
                 className="rounded px-1.5 py-1 text-[9px]"
                 style={{ backgroundColor: p.surfaceElevated, border: `1px solid ${p.border}` }}
               >
-                <div className="truncate font-semibold" style={{ color: p.textPrimary }}>{a.title}</div>
-                <div className="truncate opacity-75" style={{ color: p.textSecondary }}>{a.body}</div>
+                {a.title?.trim() && <div className="truncate font-semibold" style={{ color: p.textPrimary }}>{a.title}</div>}
+                {a.body?.trim() && <div className="truncate opacity-75" style={{ color: p.textSecondary }}>{a.body}</div>}
               </div>
             ))}
           </div>
@@ -98,7 +101,7 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
                 className="rounded px-1.5 py-0.5 text-[8px]"
                 style={{ backgroundColor: p.surfaceElevated, border: `1px solid ${p.border}` }}
               >
-                <span className="font-bold" style={{ color: accent }}>{l.className}</span>{' '}
+                <span className="font-bold" style={{ color: widgetAccent }}>{l.className}</span>{' '}
                 <span className="truncate" style={{ color: p.textPrimary }}>{l.subject}</span>
               </div>
             ))}
@@ -140,7 +143,7 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
           <div className="space-y-1 text-[8px]">
             {list.map((d) => (
               <div key={d.id} className="flex justify-between gap-1 rounded px-1.5 py-0.5" style={{ backgroundColor: p.surfaceElevated }}>
-                <span className="font-semibold truncate" style={{ color: accent }}>{d.area}</span>
+                <span className="font-semibold truncate" style={{ color: widgetAccent }}>{d.area}</span>
                 <span className="truncate" style={{ color: p.textPrimary }}>{d.teacher}</span>
               </div>
             ))}
@@ -152,7 +155,7 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
           <div className="space-y-0.5 text-[8px]">
             {c.staff.filter((s) => s.active).slice(0, 3).map((s) => (
               <div key={s.id} className="truncate" style={{ color: p.textPrimary }}>
-                <strong>{s.name}</strong> · <span style={{ color: p.textMuted }}>{s.role}</span>
+                {s.name?.trim() && <strong>{s.name}</strong>}{s.name?.trim() && s.role?.trim() ? ' · ' : ''}{s.role?.trim() && <span style={{ color: p.textMuted }}>{s.role}</span>}
               </div>
             ))}
           </div>
@@ -163,7 +166,7 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
             {c.calendarEvents.slice(0, 3).map((ev) => (
               <div key={ev.id} className="flex items-center justify-between gap-1">
                 <span className="truncate font-medium" style={{ color: p.textPrimary }}>{ev.title}</span>
-                <span className="shrink-0 opacity-75" style={{ color: accent }}>{formatShortTurkishDate(ev.date)}</span>
+                <span className="shrink-0 opacity-75" style={{ color: widgetAccent }}>{formatShortTurkishDate(ev.date)}</span>
               </div>
             ))}
           </div>
@@ -172,7 +175,7 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
         const m = c.dormMenus.find((dm) => dm.dayOfWeek === todayDay) ?? c.dormMenus[0];
         return m ? (
           <div className="space-y-0.5 text-[8px]" style={{ color: p.textSecondary }}>
-            <div className="font-semibold" style={{ color: accent }}>{DAY_LABELS_TR[m.dayOfWeek ?? todayDay]}</div>
+            <div className="font-semibold" style={{ color: widgetAccent }}>{DAY_LABELS_TR[m.dayOfWeek ?? todayDay]}</div>
             <div className="truncate">Öğle: {m.lunch.slice(0, 3).join(', ')}</div>
             {m.lunchCalories != null && <div>{m.lunchCalories} kcal</div>}
           </div>
@@ -247,8 +250,8 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
           style={{
             gridTemplateColumns: `repeat(${snapshot.layout.cols || 12}, minmax(0, 1fr))`,
             gridTemplateRows: `repeat(${snapshot.layout.rows || 8}, minmax(0, 1fr))`,
-            gap: compact ? '4px' : '6px',
-            padding: compact ? '5px' : '8px',
+            gap: 0,
+            padding: `${snapshot.appearance.gapPx * 0.125}px`,
           }}
         >
           {visibleWidgets.map((w) => {
@@ -265,25 +268,27 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
                   gridColumn: `${w.x + 1} / span ${w.w}`,
                   gridRow: `${w.y + 1} / span ${w.h}`,
                   zIndex: w.zIndex,
-                  backgroundColor: p.surface,
-                  borderColor: isSelected ? '#2563EB' : p.border,
+                  backgroundColor: `color-mix(in srgb, ${p.surface} ${w.settings?.backgroundOpacity ?? 100}%, transparent)`,
+                  borderColor: w.settings?.accentOverride || (isSelected ? '#2563EB' : p.border),
                   borderRadius: `${Math.min(10, Math.round(snapshot.appearance.borderRadiusPx * 0.65))}px`,
+                  margin: `${(w.settings?.gapPx ?? snapshot.appearance.gapPx) * 0.125}px`,
                   boxShadow: isSelected ? '0 0 0 2px rgba(37,99,235,0.45)' : undefined,
-                }}
+                  '--font-scale': String(globalScale * (w.settings?.fontScale ?? 1)),
+                } as CSSProperties}
               >
-                <div
+                {w.settings?.showTitle !== false && <div
                   className="flex shrink-0 items-center gap-1 border-b px-1.5 py-0.5"
                   style={{ borderColor: p.border }}
                 >
-                  <Icon className="h-2.5 w-2.5 shrink-0" style={{ color: accent }} />
+                  {w.settings?.showIcon !== false && <Icon className="h-2.5 w-2.5 shrink-0" style={{ color: w.settings?.accentOverride || accent }} />}
                   <span
                     className="truncate text-[8px] font-semibold"
                     style={{ color: p.textPrimary, fontFamily: headingFont }}
                   >
-                    {w.title}
+                    {w.title.trim() || WIDGET_CATALOG.find((item) => item.type === w.type)?.label || 'Panel'}
                   </span>
-                </div>
-                <div className="min-h-0 flex-1 overflow-hidden p-1.5">
+                </div>}
+                <div className="min-h-0 flex-1 overflow-hidden p-1.5" style={{ zoom: globalScale * (w.settings?.fontScale ?? 1), padding: `${(w.settings?.paddingPx ?? snapshot.appearance.cardPaddingPx) * 0.25}px` }}>
                   {renderWidgetSnippet(w)}
                 </div>
               </div>

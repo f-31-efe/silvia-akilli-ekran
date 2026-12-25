@@ -75,18 +75,9 @@ export function StaffWidget({ staff, widget, serverUrl, palette, accent }: Props
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <div
-                  className="truncate font-semibold leading-tight"
-                  style={{ color: palette.textPrimary, fontSize: 'calc(0.88rem * var(--font-scale))' }}
-                >
-                  {m.name}
-                </div>
-                <div className="truncate text-[11px] mt-0.5" style={{ color: accent }}>
-                  {m.role}
-                </div>
-                <div className="truncate text-[10px]" style={{ color: palette.textMuted }}>
-                  {m.branch}
-                </div>
+                {m.name?.trim() && <div className="truncate font-semibold leading-tight" style={{ color: palette.textPrimary, fontSize: 'calc(0.88rem * var(--font-scale))' }}>{m.name}</div>}
+                {m.role?.trim() && <div className="truncate text-[11px] mt-0.5" style={{ color: accent }}>{m.role}</div>}
+                {m.branch?.trim() && <div className="truncate text-[10px]" style={{ color: palette.textMuted }}>{m.branch}</div>}
               </div>
             </div>
           );

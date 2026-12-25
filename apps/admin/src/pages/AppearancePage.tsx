@@ -293,6 +293,12 @@ export function AppearancePage({
                 />
               </label>
               <label className="block text-xs text-slate-600">
+                Genel İçerik Ölçeği: <strong>%{Math.round((appearance.contentScale ?? 1) * 100)}</strong>
+                <input type="range" min={0.8} max={1.4} step={0.05} value={appearance.contentScale ?? 1}
+                  onChange={(e) => void onUpdateAppearance({ contentScale: Number(e.target.value) })}
+                  className="mt-1 w-full" />
+              </label>
+              <label className="block text-xs text-slate-600">
                 Yazı Boyutu Ölçeği: <strong>%{Math.round(appearance.fontScale * 100)}</strong>
                 <input
                   type="range"
