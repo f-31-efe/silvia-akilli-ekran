@@ -175,6 +175,18 @@ export class RealtimeHub {
     return true;
   }
 
+  sendCommandToAll(
+    command: 'reload' | 'toast' | 'unpair' | 'identify',
+    payload?: ToastCommandPayload
+  ): number {
+    let count = 0;
+    for (const [, socket] of this.deviceIdToSocket.entries()) {
+      socket.emit('display:command', { command, payload, ts: Date.now() });
+      count++;
+    }
+    return count;
+  }
+
   private setupListeners(): void {
     this.io.on('connection', (socket) => {
       const clientIp =

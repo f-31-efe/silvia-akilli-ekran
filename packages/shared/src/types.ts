@@ -189,6 +189,16 @@ export interface CustomBlock {
   targetDate?: string;
 }
 
+export type ImageFitMode = 'auto' | 'cover' | 'contain';
+
+export interface ImageTransform {
+  fit?: ImageFitMode;
+  posX?: number; // 0..100
+  posY?: number; // 0..100
+  zoom?: number; // 1..2.5
+  rotate?: 0 | 90 | 180 | 270;
+}
+
 export interface WidgetConfig {
   id: string;
   type: WidgetType;
@@ -219,6 +229,9 @@ export interface WidgetConfig {
     paddingPx?: number;
     gapPx?: number;
     customBlocks?: CustomBlock[];
+    panelImageUrl?: string;
+    panelImageOpacity?: number;
+    panelImageTransform?: ImageTransform;
   };
 }
 
@@ -340,6 +353,8 @@ export interface AppearanceConfig {
   specialDay?: SpecialDayConfig;
   material?: SurfaceMaterial;
   reducedTransparency?: boolean;
+  reducedMotion?: boolean;
+  photoKenBurns?: boolean;
   backgroundImageUrl?: string;
   customThemes?: CustomThemePreset[];
   themeId: ThemeId;
@@ -386,6 +401,9 @@ export interface AnnouncementItem {
   expiresAt?: string;
   active: boolean;
   pinned?: boolean;
+  imageUrl?: string;
+  imagePosition?: 'top' | 'left' | 'thumb';
+  imageTransform?: ImageTransform;
 }
 
 export interface MediaAsset {
@@ -408,6 +426,7 @@ export interface PhotoSlideItem {
   active: boolean;
   durationSeconds?: number;
   fit?: 'cover' | 'contain';
+  imageTransform?: ImageTransform;
 }
 
 export interface VideoItem {
@@ -465,6 +484,7 @@ export interface StaffMember {
   branch: string;
   group: 'yonetim' | 'ogretmen' | 'rehberlik' | 'personel';
   photoUrl?: string;
+  imageTransform?: ImageTransform;
   order: number;
   active: boolean;
 }

@@ -11,13 +11,15 @@
   },
   "dependencies": {
     "@silvia/shared": "1.0.0",
+    "@supabase/supabase-js": "^2.121.0",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "jszip": "^3.10.1",
     "multer": "^1.4.5-lts.1",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",

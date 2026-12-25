@@ -1,3 +1,4 @@
+import {useEffect,useState} from 'react';
 import {HelpTip} from '../components/HelpTip';
 import {LEGAL_DOCUMENTS} from '@silvia/shared';
 import { History, RotateCcw, Download, Upload } from 'lucide-react';
@@ -125,8 +126,78 @@ export function HistoryPage({
 }
 
 export function AboutPage({ branding,info,version,deviceCount }: { branding: BrandingConfig;info?:import('@silvia/shared').ServerInfo|null;version:string;deviceCount:number }) {
+  const [sbUrl,setSbUrl]=useState('');
+  const [sbKey,setSbKey]=useState('');
+  const [sbEmail,setSbEmail]=useState('');
+  const [sbPass,setSbPass]=useState('');
+  const [sbSchool,setSbSchool]=useState('dfl-main');
+  const [sbStatus,setSbStatus]=useState<{configured:boolean;connected:boolean;state:string;lastError?:string;lastSyncAt?:string}|null>(null);
+  const [sbBusy,setSbBusy]=useState(false);
+
+  useEffect(()=>{
+    void api.getSupabaseStatus().then((st)=>{
+      setSbStatus(st);
+      if(st.url) setSbUrl(st.url);
+      if(st.email) setSbEmail(st.email);
+      if(st.schoolId) setSbSchool(st.schoolId);
+    }).catch(()=>{});
+  },[]);
+
+  const saveSb=async(e:React.FormEvent)=>{
+    e.preventDefault();
+    setSbBusy(true);
+    try{
+      const st=await api.saveSupabaseConfig({url:sbUrl,anonKey:sbKey,email:sbEmail,password:sbPass,schoolId:sbSchool||'dfl-main'});
+      setSbStatus(st);
+      setSbPass('');
+    }catch(err){
+      setSbStatus({configured:true,connected:false,state:'error',lastError:(err as Error).message});
+    }finally{setSbBusy(false);}
+  };
+
   return (
     <div className="max-w-3xl space-y-6">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-semibold text-slate-900">Uzaktan Yönetim (Supabase) <HelpTip text="Ayarlar boş bırakılırsa sistem yalnızca yerel ağda çalışmaya devam eder."/></h2>
+              <p className="text-xs text-slate-500">Okul dışından mobil uygulama ile anlık durum, komut ve yayın senkronizasyonu.</p>
+            </div>
+            <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${sbStatus?.connected?'bg-emerald-100 text-emerald-800':sbStatus?.state==='error'?'bg-red-100 text-red-700':'bg-slate-100 text-slate-600'}`}>
+              {sbStatus?.connected?'Bağlı':sbStatus?.state==='error'?'Hata':sbStatus?.state==='connecting'?'Bağlanıyor':'Devre Dışı'}
+            </span>
+          </div>
+          <form onSubmit={saveSb} className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+            <label className="block sm:col-span-2">Supabase URL
+              <input type="url" required value={sbUrl} onChange={e=>setSbUrl(e.target.value)} placeholder="https://xxxx.supabase.co" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/>
+            </label>
+            <label className="block sm:col-span-2">Anon Key
+              <input type="password" required value={sbKey} onChange={e=>setSbKey(e.target.value)} placeholder="Supabase anon key" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/>
+            </label>
+            <label className="block">Yönetici E-posta
+              <input type="email" required value={sbEmail} onChange={e=>setSbEmail(e.target.value)} placeholder="admin@okul.edu.tr" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/>
+            </label>
+            <label className="block">Şifre
+              <input type="password" required value={sbPass} onChange={e=>setSbPass(e.target.value)} placeholder="••••••••" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/>
+            </label>
+            <label className="block sm:col-span-2">Okul Kodu (school_id)
+              <input type="text" value={sbSchool} onChange={e=>setSbSchool(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/>
+            </label>
+            <div className="flex flex-wrap gap-2 sm:col-span-2">
+              <button type="submit" disabled={sbBusy} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                {sbBusy?'Bağlanıyor…':'Kaydet & Bağlan'}
+              </button>
+              {sbStatus?.configured && (
+                <button type="button" onClick={async()=>{const st=await api.clearSupabaseConfig();setSbStatus(st);setSbKey('');setSbPass('');}} className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                  Bağlantıyı Kaldır
+                </button>
+              )}
+            </div>
+          </form>
+          {sbStatus?.lastError && <p className="text-xs text-red-700">{sbStatus.lastError}</p>}
+          {sbStatus?.lastSyncAt && <p className="text-[11px] text-slate-500">Son eşitleme: {new Date(sbStatus.lastSyncAt).toLocaleString('tr-TR')}</p>}
+        </section>
+
         <div className="rounded-2xl border bg-white p-5 space-y-3">
           <h2 className="font-semibold">Yasal Bilgiler</h2>
           {LEGAL_DOCUMENTS.map(d=><details key={d.title}><summary className="cursor-pointer text-sm font-medium">{d.title}</summary>

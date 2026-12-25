@@ -18,6 +18,7 @@ import type {
 } from '@silvia/shared';
 import type { JsonStore } from './store.js';
 import type { RealtimeHub } from './socket.js';
+import type { SupabaseConfig, SupabaseSyncService } from './supabaseSync.js';
 
 export function getLanAddresses(): string[] {
   const ifaces = os.networkInterfaces();
@@ -64,7 +65,8 @@ export function createApiRouter(
   uploadsDir: string,
   port: number,
   startedAtMs: number,
-  dataDir = path.join(process.cwd(),'apps','server','data')
+  dataDir = path.join(process.cwd(),'apps','server','data'),
+  supabaseSync?: SupabaseSyncService
 ) {
   const router = express.Router();
   router.use('/local-ai', localAiRouter());
@@ -211,6 +213,7 @@ export function createApiRouter(
     const { published, record } = store.publish(note);
     hub.broadcastPublished(published);
     hub.broadcastDraftStatus();
+    void supabaseSync?.pushPublished(published);
     res.json({ ok: true, published, record });
   });
 
@@ -235,6 +238,7 @@ export function createApiRouter(
     }
     hub.broadcastPublished(result.published);
     hub.broadcastDraftStatus();
+    void supabaseSync?.pushPublished(result.published);
     res.json({ ok: true, snapshot: result.published, record: result.record });
   });
 
@@ -522,6 +526,32 @@ export function createApiRouter(
         res.status(400).json({ error: 'ZIP dosyası okunamadı veya bozuk.' });
       }
     });
+  });
+
+  router.get('/supabase/status', (_req: Request, res: Response) => {
+    res.json(supabaseSync?.getStatus() ?? { configured: false, connected: false, state: 'disabled', schoolId: 'dfl-main', url: '', email: '' });
+  });
+
+  router.post('/supabase/config', async (req: Request, res: Response) => {
+    if (!supabaseSync) { res.status(503).json({ error: 'Senkronizasyon servisi hazır değil.' }); return; }
+    const body = req.body as Partial<SupabaseConfig>;
+    if (!body.url?.trim() || !body.anonKey?.trim() || !body.email?.trim() || !body.password) {
+      res.status(400).json({ error: 'URL, Anon Key, E-posta ve Şifre zorunludur.' });
+      return;
+    }
+    const status = await supabaseSync.saveAndReconnect({
+      url: body.url,
+      anonKey: body.anonKey,
+      email: body.email,
+      password: body.password,
+      schoolId: body.schoolId || 'dfl-main',
+    });
+    res.json(status);
+  });
+
+  router.delete('/supabase/config', async (_req: Request, res: Response) => {
+    if (!supabaseSync) { res.status(503).json({ error: 'Senkronizasyon servisi hazır değil.' }); return; }
+    res.json(await supabaseSync.clearConfig());
   });
 
   return router;

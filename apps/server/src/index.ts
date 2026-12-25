@@ -11,6 +11,7 @@ import { JsonStore } from './store.js';
 import { RealtimeHub } from './socket.js';
 import { createApiRouter, getLanAddresses } from './routes.js';
 import { startDiscoveryResponder } from './discovery.js';
+import { SupabaseSyncService } from './supabaseSync.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -55,10 +56,12 @@ app.use('/uploads', express.static(UPLOADS_DIR));
 
 const store = new JsonStore(DATA_DIR);
 const hub = new RealtimeHub(io, store);
+const supabaseSync = new SupabaseSyncService(DATA_DIR, store, hub);
+void supabaseSync.start();
 const startedAtMs = Date.now();
 const stopDiscovery = startDiscoveryResponder(PORT);
 
-app.use('/api', createApiRouter(store, hub, UPLOADS_DIR, PORT, startedAtMs, DATA_DIR));
+app.use('/api', createApiRouter(store, hub, UPLOADS_DIR, PORT, startedAtMs, DATA_DIR, supabaseSync));
 
 // Üretim derlemeleri mevcutsa tek sunucudan da servis edilebilir
 const resolveUiDist = (name: 'admin' | 'display') => {
@@ -118,6 +121,7 @@ server.listen(PORT, HOST, () => {
 async function shutdown(signal: string) {
   console.log(`\n[Server] ${signal} alındı, veriler kaydediliyor...`);
   stopDiscovery();
+  await supabaseSync.stop();
   hub.dispose();
   await store.flush();
   server.close(() => process.exit(0));

@@ -131,6 +131,37 @@ export const api = {
     }
     return data as { ok: boolean; restoredFiles: number; snapshot: BoardSnapshot };
   },
+  getSupabaseStatus: () =>
+    requestJson<{
+      configured: boolean;
+      connected: boolean;
+      state: 'disabled' | 'connecting' | 'connected' | 'error';
+      schoolId: string;
+      url: string;
+      email: string;
+      lastError?: string;
+      lastSyncAt?: string;
+    }>('/api/supabase/status'),
+  saveSupabaseConfig: (cfg: { url: string; anonKey: string; email: string; password: string; schoolId: string }) =>
+    requestJson<{
+      configured: boolean;
+      connected: boolean;
+      state: 'disabled' | 'connecting' | 'connected' | 'error';
+      schoolId: string;
+      url: string;
+      email: string;
+      lastError?: string;
+      lastSyncAt?: string;
+    }>('/api/supabase/config', { method: 'POST', body: JSON.stringify(cfg) }),
+  clearSupabaseConfig: () =>
+    requestJson<{
+      configured: boolean;
+      connected: boolean;
+      state: 'disabled' | 'connecting' | 'connected' | 'error';
+      schoolId: string;
+      url: string;
+      email: string;
+    }>('/api/supabase/config', { method: 'DELETE' }),
 };
 
 export function resolveAdminMediaUrl(url?: string): string {
