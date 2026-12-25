@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarDays,
   Film,
+  Flag,
   Home,
   Image as ImageIcon,
   Newspaper,
@@ -36,6 +37,7 @@ const ICONS: Record<WidgetType, typeof Bell> = {
   calendar: CalendarDays,
   'dorm-menu': Utensils,
   'dorm-duty': Home,
+  'special-day': Flag,
 };
 
 interface Props {
@@ -193,6 +195,16 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
             ))}
           </div>
         );
+      case 'special-day': {
+        const sd = snapshot.appearance.specialDay;
+        const label = sd?.mode === 'manual' ? 'Manuel Özel Gün' : sd?.mode === 'auto' ? 'Otomatik Takvim' : 'Bayram Kartı';
+        return (
+          <div className="flex h-full flex-col items-center justify-center rounded p-1 text-center text-[8px]" style={{ backgroundColor: p.surfaceElevated }}>
+            <Flag className="mb-0.5 h-3 w-3" style={{ color: widgetAccent }} />
+            <div className="font-semibold" style={{ color: p.textPrimary }}>{label}</div>
+          </div>
+        );
+      }
       default:
         return null;
     }

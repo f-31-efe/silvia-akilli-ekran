@@ -429,6 +429,7 @@ export default function App() {
                   paddingPx={snapshot.appearance.cardPaddingPx}
                   scale={(snapshot.appearance.contentScale ?? 1) * (snapshot.appearance.fontScale || 1)}
                   gapPx={snapshot.appearance.gapPx}
+                  specialDayConfig={snapshot.appearance.specialDay}
                 />
               ))
             )}

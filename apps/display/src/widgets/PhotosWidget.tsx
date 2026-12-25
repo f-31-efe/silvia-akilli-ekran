@@ -17,22 +17,25 @@ export function PhotosWidget({ photos, widget, serverUrl, palette, accent }: Pro
     [photos]
   );
 
-  const intervalMs = Math.max(3, widget.settings?.intervalSeconds ?? 6) * 1000;
+  const defaultIntervalSec = Math.max(3, widget.settings?.intervalSeconds ?? 6);
   const transition = widget.settings?.transition ?? 'fade';
   const [index, setIndex] = useState(0);
+
+  const current = activePhotos.length > 0 ? activePhotos[index % activePhotos.length] : undefined;
+  const currentDurationMs = Math.max(2, current?.durationSeconds ?? defaultIntervalSec) * 1000;
 
   useEffect(() => {
     if (activePhotos.length <= 1) {
       setIndex(0);
       return;
     }
-    const timer = window.setInterval(() => {
+    const timer = window.setTimeout(() => {
       setIndex((i) => (i + 1) % activePhotos.length);
-    }, intervalMs);
-    return () => window.clearInterval(timer);
-  }, [activePhotos.length, intervalMs]);
+    }, currentDurationMs);
+    return () => window.clearTimeout(timer);
+  }, [activePhotos.length, index, currentDurationMs]);
 
-  if (activePhotos.length === 0) {
+  if (!current) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 text-center" style={{ color: palette.textMuted }}>
         <ImageIcon className="h-7 w-7 opacity-40" />
@@ -41,8 +44,8 @@ export function PhotosWidget({ photos, widget, serverUrl, palette, accent }: Pro
     );
   }
 
-  const current = activePhotos[index % activePhotos.length];
   const src = resolveMediaUrl(current.imageUrl, serverUrl);
+  const fitClass = current.fit === 'contain' ? 'object-contain' : 'object-cover';
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-lg" style={{ backgroundColor: palette.bgSecondary }}>
@@ -52,10 +55,10 @@ export function PhotosWidget({ photos, widget, serverUrl, palette, accent }: Pro
         alt={current.title}
         className={
           transition === 'none'
-            ? 'h-full w-full object-cover'
+            ? `h-full w-full ${fitClass}`
             : transition === 'slide'
-            ? 'silvia-slide-in h-full w-full object-cover'
-            : 'silvia-fade-in h-full w-full object-cover'
+            ? `silvia-slide-in h-full w-full ${fitClass}`
+            : `silvia-fade-in h-full w-full ${fitClass}`
         }
         loading="lazy" decoding="async"
       />

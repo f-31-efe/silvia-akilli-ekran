@@ -676,6 +676,20 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
                   onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,lessonView:e.target.value as 'grid'|'list'}})}>
                   <option value="grid">Kart ızgara</option><option value="list">Liste (otomatik kaydırmalı)</option>
                 </select></label>}
+                {selected.type==='staff'&&<div className="space-y-2">
+                  <label className="block text-xs">Kadro görünümü
+                    <select className="mt-1 w-full rounded border p-2" value={selected.settings?.staffView??'list'}
+                      onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,staffView:e.target.value as 'list'|'slide'}})}>
+                      <option value="list">Liste</option><option value="slide">Slayt</option>
+                    </select>
+                  </label>
+                  {selected.settings?.staffView==='slide'&&<label className="block text-xs">Slayt başına kart sayısı (1–4)
+                    <select className="mt-1 w-full rounded border p-2" value={selected.settings?.staffCardsPerSlide??2}
+                      onChange={e=>updateWidget(selected.id,{settings:{...selected.settings,staffCardsPerSlide:Number(e.target.value)}})}>
+                      {[1,2,3,4].map(n=><option key={n} value={n}>{n} kart</option>)}
+                    </select>
+                  </label>}
+                </div>}
               </div>}
               {(selected.type === 'announcements' ||
                 selected.type === 'photos' ||

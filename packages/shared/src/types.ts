@@ -8,7 +8,8 @@ export type WidgetType =
   | 'staff'
   | 'calendar'
   | 'dorm-menu'
-  | 'dorm-duty';
+  | 'dorm-duty'
+  | 'special-day';
 
 export type DayOfWeek =
   | 'pazartesi'
@@ -148,6 +149,15 @@ export const WIDGET_CATALOG: WidgetMeta[] = [
     minW: 2,
     minH: 2,
   },
+  {
+    type: 'special-day',
+    label: 'Bayram & Özel Günler',
+    description: 'Milli bayram ve özel gün kutlama/anma kartı',
+    defaultW: 4,
+    defaultH: 3,
+    minW: 2,
+    minH: 2,
+  },
 ];
 
 // 12 sütun x 8 satır esnek 16:9 ızgara
@@ -173,6 +183,8 @@ export interface WidgetConfig {
     autoScroll?: boolean;
     scrollSpeed?: 'slow' | 'medium' | 'fast';
     lessonView?: 'grid' | 'list';
+    staffView?: 'list' | 'slide';
+    staffCardsPerSlide?: number;
     maxItems?: number;
     showTitle?: boolean;
     showIcon?: boolean;
@@ -360,6 +372,8 @@ export interface PhotoSlideItem {
   imageUrl: string;
   order: number;
   active: boolean;
+  durationSeconds?: number;
+  fit?: 'cover' | 'contain';
 }
 
 export interface VideoItem {

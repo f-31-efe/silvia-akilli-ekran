@@ -93,6 +93,10 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
   const [editingPhotoId, setEditingPhotoId] = useState<string | null>(null);
   const [editPhotoTitle, setEditPhotoTitle] = useState('');
   const [editPhotoCaption, setEditPhotoCaption] = useState('');
+  const [editPhotoDuration, setEditPhotoDuration] = useState('');
+  const [editPhotoFit, setEditPhotoFit] = useState<'cover' | 'contain'>('cover');
+  const [selectedPhotoIds, setSelectedPhotoIds] = useState<string[]>([]);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
   const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
   const [editVideoTitle, setEditVideoTitle] = useState('');
   const [editVideoDesc, setEditVideoDesc] = useState('');
@@ -476,31 +480,49 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">
                   <Upload className="h-3.5 w-3.5" />
-                  {busy ? 'Yükleniyor…' : 'Fotoğraf Yükle (JPG / PNG / WebP)'}
+                  {uploadProgress
+                    ? `Yükleniyor (${uploadProgress.done}/${uploadProgress.total})…`
+                    : busy
+                    ? 'Yükleniyor…'
+                    : 'Toplu Fotoğraf Yükle (JPG / PNG / WebP)'}
                   <input
                     type="file"
                     accept="image/*"
+                    multiple
                     className="hidden"
                     onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
-                      const url = await handleUploadAsset(f, 'image');
-                      if (!url) return;
-                      if ((isRequired('photos','title') && !photoTitle.trim()) || (isRequired('photos','caption') && !photoCaption.trim())) { onNotify('Fotoğraf başlığı veya açıklaması zorunlu. Önce alanı doldurun.', true); return; }
-                      void onSaveSection('photos', [
-                        ...orderedPhotos,
-                        {
-                          id: generateId('ph'),
-                          title: photoTitle.trim() || f.name.replace(/\.[^.]+$/, ''),
-                          caption: photoCaption.trim() || undefined,
-                          imageUrl: url,
-                          order: orderedPhotos.length + 1,
-                          active: true,
-                        },
-                      ]);
-                      setPhotoTitle('');
-                      setPhotoCaption('');
-                      onNotify('Fotoğraf galeriye eklendi.');
+                      const files = Array.from(e.target.files ?? []);
+                      e.target.value = '';
+                      if (files.length === 0) return;
+                      if ((isRequired('photos','title') && files.length === 1 && !photoTitle.trim()) || (isRequired('photos','caption') && !photoCaption.trim())) {
+                        onNotify('Fotoğraf başlığı veya açıklaması zorunlu. Önce alanı doldurun.', true);
+                        return;
+                      }
+                      setUploadProgress({ done: 0, total: files.length });
+                      const added: typeof orderedPhotos = [];
+                      for (let i = 0; i < files.length; i++) {
+                        const f = files[i];
+                        const url = await handleUploadAsset(f, 'image');
+                        setUploadProgress({ done: i + 1, total: files.length });
+                        if (url) {
+                          added.push({
+                            id: generateId('ph'),
+                            title: (files.length === 1 && photoTitle.trim()) || f.name.replace(/\.[^.]+$/, ''),
+                            caption: photoCaption.trim() || undefined,
+                            imageUrl: url,
+                            order: orderedPhotos.length + added.length + 1,
+                            active: true,
+                            fit: 'cover',
+                          });
+                        }
+                      }
+                      setUploadProgress(null);
+                      if (added.length > 0) {
+                        void onSaveSection('photos', [...orderedPhotos, ...added]);
+                        setPhotoTitle('');
+                        setPhotoCaption('');
+                        onNotify(`${added.length} fotoğraf galeriye eklendi.`);
+                      }
                     }}
                   />
                 </label>
@@ -545,6 +567,66 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                   </button>
                 )}
               </div>
+              {orderedPhotos.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedPhotoIds(
+                        selectedPhotoIds.length === orderedPhotos.length
+                          ? []
+                          : orderedPhotos.map((p) => p.id)
+                      )
+                    }
+                    className="rounded border border-slate-200 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    {selectedPhotoIds.length === orderedPhotos.length ? 'Seçimi Temizle' : 'Tümünü Seç'}
+                  </button>
+                  {selectedPhotoIds.length > 0 && (
+                    <>
+                      <span className="text-slate-500">{selectedPhotoIds.length} seçili</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void onSaveSection(
+                            'photos',
+                            orderedPhotos.map((x) => selectedPhotoIds.includes(x.id) ? { ...x, active: true } : x)
+                          );
+                          onNotify('Seçili fotoğraflar açıldı.');
+                        }}
+                        className="rounded bg-emerald-100 px-2.5 py-1 font-semibold text-emerald-800 hover:bg-emerald-200"
+                      >
+                        Toplu Aç
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void onSaveSection(
+                            'photos',
+                            orderedPhotos.map((x) => selectedPhotoIds.includes(x.id) ? { ...x, active: false } : x)
+                          );
+                          onNotify('Seçili fotoğraflar kapatıldı.');
+                        }}
+                        className="rounded bg-slate-200 px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-300"
+                      >
+                        Toplu Kapa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!window.confirm(`${selectedPhotoIds.length} fotoğraf silinsin mi?`)) return;
+                          reorderPhotos(orderedPhotos.filter((x) => !selectedPhotoIds.includes(x.id)));
+                          setSelectedPhotoIds([]);
+                          onNotify('Seçili fotoğraflar silindi.');
+                        }}
+                        className="rounded bg-red-100 px-2.5 py-1 font-semibold text-red-700 hover:bg-red-200"
+                      >
+                        Toplu Sil
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
               {orderedPhotos.length > 1 && (
                 <p className="text-[11px] text-slate-400">
                   İpucu: Kartları sürükleyip bırakarak veya ok düğmeleriyle slayt sırasını değiştirebilirsiniz.
@@ -556,6 +638,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               {orderedPhotos.map((ph, idx) => {
                 const isEditing = editingPhotoId === ph.id;
                 const isDragging = dragPhotoId === ph.id;
+                const isSelected = selectedPhotoIds.includes(ph.id);
                 return (
                   <div
                     key={ph.id}
@@ -565,14 +648,29 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                     onDrop={() => handleDropPhoto(ph.id)}
                     onDragEnd={() => setDragPhotoId(null)}
                     className={`overflow-hidden rounded-xl border bg-white transition ${
-                      isDragging ? 'border-blue-500 opacity-60 ring-2 ring-blue-300' : 'border-slate-200'
+                      isDragging ? 'border-blue-500 opacity-60 ring-2 ring-blue-300' : isSelected ? 'border-blue-500 ring-1 ring-blue-200' : 'border-slate-200'
                     }`}
                   >
                     <div className="relative aspect-video bg-slate-100">
-                      <img src={resolveAdminMediaUrl(ph.imageUrl)} alt={ph.title} className="h-full w-full object-cover" />
+                      <img
+                        src={resolveAdminMediaUrl(ph.imageUrl)}
+                        alt={ph.title}
+                        className={`h-full w-full ${ph.fit === 'contain' ? 'object-contain' : 'object-cover'}`}
+                      />
                       <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded bg-slate-900/75 px-2 py-0.5 text-[10px] font-semibold text-white cursor-grab">
                         <GripVertical className="h-3 w-3" /> #{idx + 1}
                       </span>
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={(e) =>
+                          setSelectedPhotoIds((prev) =>
+                            e.target.checked ? [...prev, ph.id] : prev.filter((id) => id !== ph.id)
+                          )
+                        }
+                        title="Seç"
+                        className="absolute right-2 top-2 h-4 w-4 cursor-pointer accent-blue-600"
+                      />
                     </div>
 
                     <div className="p-3 space-y-2">
@@ -592,16 +690,42 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                             placeholder="Açıklama"
                             className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
                           />
+                          <div className="grid grid-cols-2 gap-1.5 text-xs">
+                            <input
+                              type="number"
+                              min={2}
+                              max={60}
+                              value={editPhotoDuration}
+                              onChange={(e) => setEditPhotoDuration(e.target.value)}
+                              placeholder="Süre (sn)"
+                              className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                            />
+                            <select
+                              value={editPhotoFit}
+                              onChange={(e) => setEditPhotoFit(e.target.value as 'cover' | 'contain')}
+                              className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                            >
+                              <option value="cover">Kapla</option>
+                              <option value="contain">Sığdır</option>
+                            </select>
+                          </div>
                           <div className="flex justify-end gap-1.5">
                             <button
                               type="button"
                               onClick={() => {
                                 if ((isRequired('photos','title') && !editPhotoTitle.trim()) || (isRequired('photos','caption') && !editPhotoCaption.trim())) { onNotify('Fotoğraf başlığı veya açıklaması zorunlu.',true); return; }
+                                const dur = editPhotoDuration.trim() ? Math.max(2, Number(editPhotoDuration)) : undefined;
                                 void onSaveSection(
                                   'photos',
                                   orderedPhotos.map((x) =>
                                     x.id === ph.id
-                                      ? { ...x, title: editPhotoTitle.trim(), caption: editPhotoCaption.trim() || undefined }
+                                      ? {
+                                          ...x,
+                                          title: editPhotoTitle.trim(),
+                                          caption: editPhotoCaption.trim() || undefined,
+                                          durationSeconds: dur && Number.isFinite(dur) ? dur : undefined,
+                                          fit: editPhotoFit,
+                                        }
                                       : x
                                   )
                                 );
@@ -626,6 +750,9 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                           <div className="min-w-0">
                             <div className="truncate text-xs font-semibold text-slate-900">{ph.title}</div>
                             {ph.caption && <div className="truncate text-[11px] text-slate-500">{ph.caption}</div>}
+                            <div className="text-[10px] text-slate-400 mt-0.5">
+                              {ph.durationSeconds ? `${ph.durationSeconds}s` : 'Varsayılan süre'} · {ph.fit === 'contain' ? 'Sığdır' : 'Kapla'}
+                            </div>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             <button
@@ -635,6 +762,8 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                                 setEditingPhotoId(ph.id);
                                 setEditPhotoTitle(ph.title);
                                 setEditPhotoCaption(ph.caption ?? '');
+                                setEditPhotoDuration(ph.durationSeconds ? String(ph.durationSeconds) : '');
+                                setEditPhotoFit(ph.fit ?? 'cover');
                               }}
                               className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                             >
@@ -964,36 +1093,113 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
       {activeTab === 'schedule' && (
         <div className="space-y-5">
           {/* Zil Saatleri */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <h3 className="mb-3 text-sm font-semibold text-slate-900">Zil ve Ders Saatleri</h3>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {content.bellSchedule.map((b, idx) => (
-                <div key={idx} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
-                  <span className="w-24 font-semibold text-slate-800 truncate">{b.label}</span>
-                  <input
-                    type="time"
-                    value={b.start}
-                    onChange={(e) => {
-                      const next = [...content.bellSchedule];
-                      next[idx] = { ...b, start: e.target.value };
-                      void onSaveSection('bellSchedule', next);
-                    }}
-                    className="rounded border border-slate-200 bg-white px-1.5 py-0.5 tabular-nums"
-                  />
-                  <span>–</span>
-                  <input
-                    type="time"
-                    value={b.end}
-                    onChange={(e) => {
-                      const next = [...content.bellSchedule];
-                      next[idx] = { ...b, end: e.target.value };
-                      void onSaveSection('bellSchedule', next);
-                    }}
-                    className="rounded border border-slate-200 bg-white px-1.5 py-0.5 tabular-nums"
-                  />
-                </div>
-              ))}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900">Zil ve Ders Saatleri</h3>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextPeriod = content.bellSchedule.filter((x) => !x.isBreak).length + 1;
+                    void onSaveSection('bellSchedule', [
+                      ...content.bellSchedule,
+                      { period: nextPeriod, label: `${nextPeriod}. Ders`, start: '08:20', end: '09:00', isBreak: false },
+                    ]);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Saat / Ara Ekle
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const standard = [
+                      { period: 1, label: '1. Ders', start: '08:20', end: '09:00' },
+                      { period: 2, label: '2. Ders', start: '09:10', end: '09:50' },
+                      { period: 3, label: '3. Ders', start: '10:00', end: '10:40' },
+                      { period: 4, label: '4. Ders', start: '10:50', end: '11:30' },
+                      { period: 5, label: '5. Ders', start: '11:40', end: '12:20' },
+                      { period: 0, label: 'Öğle Arası', start: '12:20', end: '13:10', isBreak: true },
+                      { period: 6, label: '6. Ders', start: '13:10', end: '13:50' },
+                      { period: 7, label: '7. Ders', start: '14:00', end: '14:40' },
+                      { period: 8, label: '8. Ders', start: '14:50', end: '15:30' },
+                    ];
+                    void onSaveSection('bellSchedule', standard);
+                    onNotify('Standart 8 ders zil çizelgesi dolduruldu.');
+                  }}
+                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                >
+                  Standart 8 Ders Doldur
+                </button>
+              </div>
             </div>
+            {content.bellSchedule.length === 0 ? (
+              <p className="text-xs text-slate-500">Zil çizelgesi boş. "Standart 8 Ders Doldur" veya "+ Saat / Ara Ekle" kullanın.</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+                {content.bellSchedule.map((b, idx) => (
+                  <div key={idx} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                    <input
+                      type="text"
+                      value={b.label}
+                      onChange={(e) => {
+                        const next = [...content.bellSchedule];
+                        next[idx] = { ...b, label: e.target.value };
+                        void onSaveSection('bellSchedule', next);
+                      }}
+                      placeholder="Etiket"
+                      className="min-w-[96px] flex-1 rounded border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-800"
+                    />
+                    <input
+                      type="time"
+                      value={b.start}
+                      onChange={(e) => {
+                        const next = [...content.bellSchedule];
+                        next[idx] = { ...b, start: e.target.value };
+                        void onSaveSection('bellSchedule', next);
+                      }}
+                      className="rounded border border-slate-200 bg-white px-1.5 py-1 tabular-nums"
+                    />
+                    <span>–</span>
+                    <input
+                      type="time"
+                      value={b.end}
+                      onChange={(e) => {
+                        const next = [...content.bellSchedule];
+                        next[idx] = { ...b, end: e.target.value };
+                        void onSaveSection('bellSchedule', next);
+                      }}
+                      className="rounded border border-slate-200 bg-white px-1.5 py-1 tabular-nums"
+                    />
+                    <label className="inline-flex items-center gap-1 text-[11px] text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(b.isBreak)}
+                        onChange={(e) => {
+                          const next = [...content.bellSchedule];
+                          next[idx] = { ...b, isBreak: e.target.checked, period: e.target.checked ? 0 : (b.period || idx + 1) };
+                          void onSaveSection('bellSchedule', next);
+                        }}
+                      />
+                      Ara
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void onSaveSection(
+                          'bellSchedule',
+                          content.bellSchedule.filter((_, i) => i !== idx)
+                        )
+                      }
+                      className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                      title="Sil"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* CSV & Ders ekleme */}

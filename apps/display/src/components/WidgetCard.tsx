@@ -6,6 +6,7 @@ import {
   BookOpen,
   CalendarDays,
   Film,
+  Flag,
   Home,
   Image as ImageIcon,
   Newspaper,
@@ -29,6 +30,8 @@ import { StaffWidget } from '../widgets/StaffWidget';
 import { CalendarWidget } from '../widgets/CalendarWidget';
 import { DormMenuWidget } from '../widgets/DormMenuWidget';
 import { DormDutyWidget } from '../widgets/DormDutyWidget';
+import { SpecialDayWidget } from '../widgets/SpecialDayWidget';
+import type { SpecialDayConfig } from '@silvia/shared';
 
 const WIDGET_ICONS: Record<WidgetType, ReactNode> = {
   announcements: <Bell className="h-4 w-4" />,
@@ -41,6 +44,7 @@ const WIDGET_ICONS: Record<WidgetType, ReactNode> = {
   calendar: <CalendarDays className="h-4 w-4" />,
   'dorm-menu': <Utensils className="h-4 w-4" />,
   'dorm-duty': <Home className="h-4 w-4" />,
+  'special-day': <Flag className="h-4 w-4" />,
 };
 
 interface Props {
@@ -54,6 +58,7 @@ interface Props {
   paddingPx: number;
   scale: number;
   gapPx: number;
+  specialDayConfig?: SpecialDayConfig;
 }
 
 function WidgetCardView({
@@ -67,6 +72,7 @@ function WidgetCardView({
   paddingPx,
   scale,
   gapPx,
+  specialDayConfig,
 }: Props) {
   const isMedia = widget.type === 'photos' || widget.type === 'videos';
   const widgetAccent = widget.settings?.accentOverride || accent;
@@ -172,6 +178,16 @@ function WidgetCardView({
             accent={widgetAccent}
           />
         );
+      case 'special-day':
+        return (
+          <SpecialDayWidget
+            config={specialDayConfig}
+            now={now}
+            serverUrl={serverUrl}
+            palette={palette}
+            accent={widgetAccent}
+          />
+        );
       default:
         return null;
     }
@@ -243,6 +259,6 @@ function WidgetCardView({
 export const WidgetCard = memo(WidgetCardView, (a,b) =>
   a.widget === b.widget && a.content === b.content && a.palette === b.palette &&
   a.accent === b.accent && a.serverUrl === b.serverUrl && a.radiusPx === b.radiusPx &&
-  a.paddingPx === b.paddingPx && a.scale === b.scale && a.gapPx === b.gapPx && (a.widget.type === 'live-schedule'
+  a.paddingPx === b.paddingPx && a.scale === b.scale && a.gapPx === b.gapPx && a.specialDayConfig === b.specialDayConfig && (a.widget.type === 'live-schedule'
     ? a.now.getTime() === b.now.getTime() : a.now.toDateString() === b.now.toDateString())
 );

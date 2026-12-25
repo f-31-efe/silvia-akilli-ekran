@@ -177,6 +177,18 @@ export const DEFAULT_LAYOUT: LayoutConfig = {
       zIndex: 10,
       settings: { intervalSeconds: 8 },
     },
+    {
+      id: 'w-special-day',
+      type: 'special-day',
+      title: 'Bayram & Özel Günler',
+      x: 0,
+      y: 0,
+      w: 4,
+      h: 3,
+      visible: false,
+      zIndex: 11,
+      settings: {},
+    },
   ],
 };
 
