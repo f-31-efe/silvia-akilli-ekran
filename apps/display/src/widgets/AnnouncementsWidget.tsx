@@ -19,24 +19,23 @@ const PRIORITY_LABEL: Record<AnnouncementItem['priority'], string> = {
 
 export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl = '' }: Props) {
   const activeItems = useMemo(() => {
-    const filtered = items.filter((a) => a.active);
+    const filtered = items.filter((item) => item.active);
     return filtered.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   }, [items]);
 
   const intervalMs = Math.max(4, widget.settings?.intervalSeconds ?? 7) * 1000;
-  const pageSize = widget.settings?.autoScroll !== false ? Math.max(1,activeItems.length) : activeItems.some((item) => item.body.length > 180 || item.title.length > 65) ? 1 : Math.max(1, Math.min(4, widget.settings?.maxItems ?? 2));
+  const pageSize = widget.settings?.autoScroll !== false
+    ? Math.max(1, activeItems.length)
+    : activeItems.some((item) => item.body.length > 180 || item.title.length > 65)
+    ? 1
+    : Math.max(1, Math.min(4, widget.settings?.maxItems ?? 2));
   const [activePage, setActivePage] = useState(0);
-
   const totalPages = Math.max(1, Math.ceil(activeItems.length / pageSize));
 
   useEffect(() => {
-    if (totalPages <= 1) {
-      setActivePage(0);
-      return;
-    }
-    const timer = window.setInterval(() => {
-      setActivePage((p) => (p + 1) % totalPages);
-    }, intervalMs);
+    setActivePage((current) => current % totalPages);
+    if (totalPages <= 1) return;
+    const timer = window.setInterval(() => setActivePage((current) => (current + 1) % totalPages), intervalMs);
     return () => window.clearInterval(timer);
   }, [totalPages, intervalMs]);
 
@@ -49,9 +48,8 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
     );
   }
 
-  const start = (activePage % totalPages) * pageSize;
-  const visible = activeItems.slice(start, start + pageSize);
-
+  const currentPage = activePage % totalPages;
+  const visible = activeItems.slice(currentPage * pageSize, currentPage * pageSize + pageSize);
   const badgeColors = (priority: AnnouncementItem['priority']) => {
     if (priority === 'acil') return { bg: palette.badgeUrgentBg, color: palette.badgeUrgentText };
     if (priority === 'onemli') return { bg: palette.badgeWarnBg, color: palette.badgeWarnText };
@@ -59,43 +57,27 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
   };
 
   return (
-    <div className="flex h-full flex-col justify-between gap-2.5 overflow-hidden">
-      <div key={activePage} className="silvia-fade-in flex flex-1 flex-col gap-2.5 overflow-hidden">
+    <div className="relative flex h-full min-h-0 flex-col gap-2.5 overflow-hidden">
+      <div key={currentPage} className="silvia-fade-in relative flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">
         {visible.map((item) => {
           const badge = badgeColors(item.priority);
           const imgSrc = item.imageUrl ? resolveMediaUrl(item.imageUrl, serverUrl) : '';
-          const pos = item.imagePosition ?? 'top';
-          const tr = item.imageTransform;
-          const imgEl = imgSrc ? (
-            <div
-              className={
-                pos === 'left'
-                  ? 'h-20 w-24 shrink-0 overflow-hidden rounded-md'
-                  : pos === 'thumb'
-                  ? 'h-12 w-12 shrink-0 overflow-hidden rounded-md'
-                  : 'mb-2 max-h-32 w-full overflow-hidden rounded-md'
-              }
-              style={{ backgroundColor: palette.bgSecondary }}
-            >
-              <img
-                src={imgSrc}
-                alt={item.title || ''}
-                className="h-full w-full"
-                style={{
-                  objectFit: tr?.fit === 'contain' ? 'contain' : 'cover',
-                  objectPosition: `${tr?.posX ?? 50}% ${tr?.posY ?? 50}%`,
-                  transform:
-                    (tr?.zoom && tr.zoom !== 1) || tr?.rotate
-                      ? `scale(${tr?.zoom ?? 1}) rotate(${tr?.rotate ?? 0}deg)`
-                      : undefined,
-                }}
-              />
-            </div>
-          ) : null;
+          const position = item.imagePosition ?? 'top';
+          const transform = item.imageTransform;
+          const imageClass = position === 'left'
+            ? 'relative h-20 w-24 shrink-0 overflow-hidden rounded-md'
+            : position === 'thumb'
+            ? 'relative h-12 w-12 shrink-0 overflow-hidden rounded-md'
+            : 'relative h-24 w-full shrink-0 overflow-hidden rounded-md';
+
           return (
             <article
               key={item.id}
-              className={`flex flex-1 ${pos === 'left' || pos === 'thumb' ? 'flex-row items-center gap-3' : 'flex-col justify-center'} rounded-lg border px-3.5 py-2.5 transition-colors`}
+              className={`relative flex min-h-0 flex-1 overflow-hidden rounded-lg border p-2.5 ${
+                position === 'left' || position === 'thumb'
+                  ? 'flex-row items-center gap-3'
+                  : 'flex-col gap-2'
+              }`}
               style={{
                 backgroundColor: palette.surfaceElevated,
                 borderColor: item.priority === 'acil' ? palette.badgeUrgentText + '44' : palette.border,
@@ -103,28 +85,61 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
                 borderLeftColor: item.priority === 'acil' ? palette.badgeUrgentText : item.pinned ? accent : palette.border,
               }}
             >
-              {imgEl}
-              <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className="rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
-                    style={{ backgroundColor: badge.bg, color: badge.color }}
-                  >
-                    {PRIORITY_LABEL[item.priority]}
-                  </span>
-                  {item.category?.trim() && <span className="text-[11px] font-medium" style={{ color: palette.textMuted }}>{item.category}</span>}
-                  {item.pinned && <Pin className="h-3 w-3" style={{ color: accent }} />}
+              {imgSrc && (
+                <div className={imageClass} style={{ backgroundColor: palette.bgSecondary }}>
+                  <img
+                    src={imgSrc}
+                    alt={item.title || ''}
+                    className="h-full w-full object-cover"
+                    style={{
+                      objectFit: 'cover',
+                      objectPosition: `${transform?.posX ?? 50}% ${transform?.posY ?? 50}%`,
+                      transform:
+                        (transform?.zoom && transform.zoom !== 1) || transform?.rotate
+                          ? `scale(${transform?.zoom ?? 1}) rotate(${transform?.rotate ?? 0}deg)`
+                          : undefined,
+                    }}
+                  />
                 </div>
-                {item.date?.trim() && <span className="tabular-nums text-[11px]" style={{ color: palette.textMuted }}>{formatShortTurkishDate(item.date)}</span>}
-              </div>
-              {item.title?.trim() && <h3 className="font-heading break-words font-semibold leading-snug" style={{ color: palette.textPrimary, fontSize: 'calc(0.98rem * var(--font-scale))' }}>{item.title}</h3>}
-              {item.body?.trim() && <p
-                className="mt-1 break-words leading-relaxed"
-                style={{ color: palette.textSecondary, fontSize: 'calc(0.84rem * var(--font-scale))' }}
-              >
-                {item.body}
-              </p>}
+              )}
+              <div className="relative z-10 min-w-0 flex-1 overflow-hidden">
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                    <span
+                      className="shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
+                      style={{ backgroundColor: badge.bg, color: badge.color }}
+                    >
+                      {PRIORITY_LABEL[item.priority]}
+                    </span>
+                    {item.category?.trim() && (
+                      <span className="max-w-full truncate text-[11px] font-medium" style={{ color: palette.textMuted }}>
+                        {item.category}
+                      </span>
+                    )}
+                    {item.pinned && <Pin className="h-3 w-3 shrink-0" style={{ color: accent }} />}
+                  </div>
+                  {item.date?.trim() && (
+                    <span className="shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums" style={{ color: palette.textMuted }}>
+                      {formatShortTurkishDate(item.date)}
+                    </span>
+                  )}
+                </div>
+                {item.title?.trim() && (
+                  <h3
+                    className="break-words font-heading font-semibold leading-snug"
+                    style={{ color: palette.textPrimary, fontSize: 'calc(0.98rem * var(--font-scale))' }}
+                  >
+                    {item.title}
+                  </h3>
+                )}
+                {item.body?.trim() && (
+                  <p
+                    className="mt-1 line-clamp-4 break-words leading-relaxed"
+                    style={{ color: palette.textSecondary, fontSize: 'calc(0.84rem * var(--font-scale))' }}
+                  >
+                    {item.body}
+                  </p>
+                )}
               </div>
             </article>
           );
@@ -132,14 +147,14 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-end gap-1.5 pt-0.5">
-          {Array.from({ length: totalPages }).map((_, idx) => (
+        <div className="relative z-10 flex shrink-0 items-center justify-center gap-1.5 pt-0.5">
+          {Array.from({ length: totalPages }).map((_, index) => (
             <span
-              key={idx}
-              className="h-1.5 rounded-full transition-all duration-300"
+              key={index}
+              className="h-1.5 rounded-full transition-all duration-500"
               style={{
-                width: idx === activePage ? 18 : 6,
-                backgroundColor: idx === activePage ? accent : palette.borderStrong,
+                width: index === currentPage ? 18 : 6,
+                backgroundColor: index === currentPage ? accent : palette.borderStrong,
               }}
             />
           ))}
@@ -148,3 +163,4 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
     </div>
   );
 }
+
