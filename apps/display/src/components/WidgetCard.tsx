@@ -33,6 +33,7 @@ import { DormMenuWidget } from '../widgets/DormMenuWidget';
 import { DormDutyWidget } from '../widgets/DormDutyWidget';
 import { SpecialDayWidget } from '../widgets/SpecialDayWidget';
 import { CustomPanelWidget } from '../widgets/CustomPanelWidget';
+import { resolveMediaUrl } from '../lib/storage';
 import type { SpecialDayConfig } from '@silvia/shared';
 
 const WIDGET_ICONS: Record<WidgetType, ReactNode> = {
@@ -62,6 +63,7 @@ interface Props {
   scale: number;
   gapPx: number;
   specialDayConfig?: SpecialDayConfig;
+  kenBurns?: boolean;
 }
 
 function WidgetCardView({
@@ -76,6 +78,7 @@ function WidgetCardView({
   scale,
   gapPx,
   specialDayConfig,
+  kenBurns,
 }: Props) {
   const isMedia = widget.type === 'photos' || widget.type === 'videos';
   const widgetAccent = widget.settings?.accentOverride || accent;
@@ -91,6 +94,7 @@ function WidgetCardView({
             widget={widget}
             palette={palette}
             accent={widgetAccent}
+            serverUrl={serverUrl}
           />
         );
       case 'live-schedule':
@@ -112,6 +116,7 @@ function WidgetCardView({
             serverUrl={serverUrl}
             palette={palette}
             accent={widgetAccent}
+            kenBurns={kenBurns}
           />
         );
       case 'videos':
@@ -208,7 +213,7 @@ function WidgetCardView({
 
   return (
     <section
-      className="flex min-h-0 flex-col overflow-hidden border"
+      className="silvia-fade-in relative flex min-h-0 flex-col overflow-hidden border"
       style={{
         gridColumn: `${widget.x + 1} / span ${widget.w}`,
         gridRow: `${widget.y + 1} / span ${widget.h}`,
@@ -257,12 +262,30 @@ function WidgetCardView({
 
       {/* İçerik gövdesi */}
       <div
-        className="min-h-0 flex-1 overflow-hidden"
+        className="relative min-h-0 flex-1 overflow-hidden"
         style={{ padding: isMedia ? `${Math.max(6, Math.round((widget.settings?.paddingPx ?? paddingPx) * 0.5))}px` : `${widget.settings?.paddingPx ?? paddingPx}px`, zoom: widgetScale }}
       >
+        {widget.settings?.panelImageUrl && (
+          <img
+            src={resolveMediaUrl(widget.settings.panelImageUrl, serverUrl)}
+            alt=""
+            className="pointer-events-none absolute inset-0 h-full w-full"
+            style={{
+              opacity: Math.max(0.05, Math.min(1, widget.settings.panelImageOpacity ?? 0.2)),
+              objectFit: widget.settings.panelImageTransform?.fit === 'contain' ? 'contain' : 'cover',
+              objectPosition: `${widget.settings.panelImageTransform?.posX ?? 50}% ${widget.settings.panelImageTransform?.posY ?? 50}%`,
+              transform:
+                (widget.settings.panelImageTransform?.zoom && widget.settings.panelImageTransform.zoom !== 1) || widget.settings.panelImageTransform?.rotate
+                  ? `scale(${widget.settings.panelImageTransform?.zoom ?? 1}) rotate(${widget.settings.panelImageTransform?.rotate ?? 0}deg)`
+                  : undefined,
+            }}
+          />
+        )}
+        <div className="relative z-[1] h-full min-h-0">
         {!hasWidgetContent(widget.type,content) ? <div className="flex h-full items-center justify-center text-center text-sm"
           style={{color:palette.textMuted}}>Bu modül için henüz içerik eklenmedi.</div> : isMedia ? renderContent() : <AutoScroll enabled={widget.settings?.autoScroll !== false}
           speed={widget.settings?.scrollSpeed}>{renderContent()}{widget.type !== 'custom-panel' && widget.settings?.customBlocks?.some(b => b.visible) && <div className="mt-2.5"><CustomPanelWidget blocks={widget.settings.customBlocks} now={now} serverUrl={serverUrl} palette={palette} accent={widgetAccent} /></div>}</AutoScroll>}
+        </div>
       </div>
     </section>
   );
@@ -271,6 +294,6 @@ function WidgetCardView({
 export const WidgetCard = memo(WidgetCardView, (a,b) =>
   a.widget === b.widget && a.content === b.content && a.palette === b.palette &&
   a.accent === b.accent && a.serverUrl === b.serverUrl && a.radiusPx === b.radiusPx &&
-  a.paddingPx === b.paddingPx && a.scale === b.scale && a.gapPx === b.gapPx && a.specialDayConfig === b.specialDayConfig && (a.widget.type === 'live-schedule'
+  a.paddingPx === b.paddingPx && a.scale === b.scale && a.gapPx === b.gapPx && a.specialDayConfig === b.specialDayConfig && a.kenBurns === b.kenBurns && (a.widget.type === 'live-schedule'
     ? a.now.getTime() === b.now.getTime() : a.now.toDateString() === b.now.toDateString())
 );

@@ -189,6 +189,16 @@ export function AppearancePage({
                 onChange={e => void onUpdateAppearance({ showOfflineIndicator: e.target.checked })}/>
               Bağlantı kopunca küçük &quot;Çevrimdışı Mod&quot; uyarısı göster
             </label>
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={!!appearance.reducedMotion}
+                onChange={e => void onUpdateAppearance({ reducedMotion: e.target.checked })}/>
+              Animasyonları Azalt (düşük performanslı tahtalar için)
+            </label>
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={!!appearance.photoKenBurns}
+                onChange={e => void onUpdateAppearance({ photoKenBurns: e.target.checked })}/>
+              Slaytta hafif yakınlaştırma (Ken Burns)
+            </label>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
               <label className="text-slate-700">Üst bar yüksekliği
                 <select className="mt-1 block w-full rounded-lg border p-2" value={appearance.headerSize ?? 'normal'}

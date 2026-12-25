@@ -73,16 +73,28 @@ export function StaffWidget({ staff, widget, serverUrl, palette, accent }: Props
               style={{ backgroundColor: palette.surfaceElevated, borderColor: palette.border }}
             >
               {photo ? (
-                <img
-                  src={photo}
-                  alt={m.name}
+                <div
                   className={
                     isSlide && cardsPerSlide === 1
-                      ? 'h-20 w-20 shrink-0 rounded-full object-cover border'
-                      : 'h-10 w-10 shrink-0 rounded-full object-cover border'
+                      ? 'h-20 w-20 shrink-0 overflow-hidden rounded-full border'
+                      : 'h-10 w-10 shrink-0 overflow-hidden rounded-full border'
                   }
                   style={{ borderColor: palette.borderStrong }}
-                />
+                >
+                  <img
+                    src={photo}
+                    alt={m.name}
+                    className="h-full w-full"
+                    style={{
+                      objectFit: m.imageTransform?.fit === 'contain' ? 'contain' : 'cover',
+                      objectPosition: `${m.imageTransform?.posX ?? 50}% ${m.imageTransform?.posY ?? 50}%`,
+                      transform:
+                        (m.imageTransform?.zoom && m.imageTransform.zoom !== 1) || m.imageTransform?.rotate
+                          ? `scale(${m.imageTransform?.zoom ?? 1}) rotate(${m.imageTransform?.rotate ?? 0}deg)`
+                          : undefined,
+                    }}
+                  />
+                </div>
               ) : (
                 <div
                   className={

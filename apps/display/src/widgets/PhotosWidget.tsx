@@ -9,9 +9,10 @@ interface Props {
   serverUrl: string;
   palette: ThemePalette;
   accent: string;
+  kenBurns?: boolean;
 }
 
-export function PhotosWidget({ photos, widget, serverUrl, palette, accent }: Props) {
+export function PhotosWidget({ photos, widget, serverUrl, palette, accent, kenBurns }: Props) {
   const activePhotos = useMemo(
     () => photos.filter((p) => p.active).sort((a, b) => a.order - b.order),
     [photos]
@@ -45,24 +46,35 @@ export function PhotosWidget({ photos, widget, serverUrl, palette, accent }: Pro
   }
 
   const src = resolveMediaUrl(current.imageUrl, serverUrl);
-  const fitClass = current.fit === 'contain' ? 'object-contain' : 'object-cover';
+  const tr = current.imageTransform;
+  const effectiveFit = tr?.fit === 'contain' || (!tr?.fit && current.fit === 'contain') ? 'contain' : 'cover';
+  const hasCaption = Boolean(current.title?.trim() || current.caption?.trim());
+  const imgTransform =
+    (tr?.zoom && tr.zoom !== 1) || tr?.rotate
+      ? `scale(${tr?.zoom ?? 1}) rotate(${tr?.rotate ?? 0}deg)`
+      : undefined;
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-lg" style={{ backgroundColor: palette.bgSecondary }}>
       <img
         key={current.id}
         src={src}
-        alt={current.title}
+        alt={current.title || ''}
         className={
           transition === 'none'
-            ? `h-full w-full ${fitClass}`
+            ? `h-full w-full ${kenBurns && !imgTransform ? 'silvia-ken-burns' : ''}`
             : transition === 'slide'
-            ? `silvia-slide-in h-full w-full ${fitClass}`
-            : `silvia-fade-in h-full w-full ${fitClass}`
+            ? `silvia-slide-in h-full w-full`
+            : `silvia-fade-in h-full w-full ${kenBurns && !imgTransform ? 'silvia-ken-burns' : ''}`
         }
+        style={{
+          objectFit: effectiveFit,
+          objectPosition: `${tr?.posX ?? 50}% ${tr?.posY ?? 50}%`,
+          transform: imgTransform,
+        }}
         loading="lazy" decoding="async"
       />
-      {(current.title || current.caption) && (
+      {hasCaption && (
         <div
           className="absolute inset-x-0 bottom-0 px-4 pb-3 pt-10"
           style={{
@@ -97,7 +109,7 @@ export function PhotosWidget({ photos, widget, serverUrl, palette, accent }: Pro
           </div>
         </div>
       )}
-      {!current.title && !current.caption && activePhotos.length > 1 && (
+      {!hasCaption && activePhotos.length > 1 && (
         <div className="absolute bottom-2.5 right-3 flex items-center gap-1">
           {activePhotos.map((p, i) => (
             <span

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {HelpTip} from '../components/HelpTip';
 import {CustomBlocksEditor} from '../components/CustomBlocksEditor';
+import {ImageCropModal} from '../components/ImageCropModal';
+import {api} from '../lib/api';
 import {
   Eye,
   EyeOff,
@@ -61,6 +63,10 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
   const [message,setMessage]=useState('');
   const [zoom,setZoom]=useState(100);
   const [showGuides,setShowGuides]=useState(true);
+  const [cropPanelOpen,setCropPanelOpen]=useState(false);
+  const [spacePan,setSpacePan]=useState(false);
+  const scrollWrapRef=useRef<HTMLDivElement|null>(null);
+  const panRef=useRef<{x:number;y:number;sl:number;st:number}|null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const layoutRef = useRef<LayoutConfig>(layout);
   layoutRef.current = layout;
@@ -182,8 +188,50 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
     if(!next || inspectLayout(next).outside.length || inspectLayout(next).overlapping.length) {
       setMessage('Kartlar bu tuvale sığmıyor. Bazı kartları gizleyin.');return;
     }
-    void commitLayout(next);setMessage('Tüm paneller düzgün hizalandı.');
+    void commitLayout(next);setMessage('Tüm paneller dengeli hizalandı.');
   };
+  const fixCompact=()=>{
+    const active=[...layoutRef.current.widgets.filter(w=>w.visible)].sort((a,b)=>a.y-b.y||a.x-b.x);
+    let cx=0,cy=0,rowH=0;
+    const placed=new Map<string,WidgetConfig>();
+    for(const w of active){
+      const ww=Math.min(cols,w.w),hh=Math.min(rows,w.h);
+      if(cx+ww>cols){cx=0;cy=Math.min(rows-hh,cy+rowH);rowH=0;}
+      placed.set(w.id,{...w,x:cx,y:Math.min(rows-hh,cy),w:ww,h:hh});
+      cx+=ww;rowH=Math.max(rowH,hh);
+    }
+    void commitLayout({...layoutRef.current,widgets:layoutRef.current.widgets.map(w=>placed.get(w.id)??w)});
+    setMessage('Kartlar boşluksuz sıkıştırıldı.');
+  };
+  const fixEqualGrid=()=>{
+    const active=layoutRef.current.widgets.filter(w=>w.visible);
+    if(!active.length)return;
+    const perRow=Math.ceil(Math.sqrt(active.length));
+    const numRows=Math.ceil(active.length/perRow);
+    const cellW=Math.max(1,Math.floor(cols/perRow));
+    const cellH=Math.max(1,Math.floor(rows/numRows));
+    const placed=new Map<string,WidgetConfig>();
+    active.forEach((w,i)=>{
+      const cIdx=i%perRow,rIdx=Math.floor(i/perRow);
+      placed.set(w.id,{...w,x:cIdx*cellW,y:rIdx*cellH,w:cellW,h:cellH});
+    });
+    void commitLayout({...layoutRef.current,widgets:layoutRef.current.widgets.map(w=>placed.get(w.id)??w)});
+    setMessage('Kartlar eşit dağıtıldı.');
+  };
+  const matchSelectedSize=(axis:'w'|'h')=>{
+    if(!selectedId)return;
+    const sel=layoutRef.current.widgets.find(w=>w.id===selectedId);
+    if(!sel)return;
+    void commitLayout({...layoutRef.current,widgets:layoutRef.current.widgets.map(w=>w.visible?{...w,[axis]:sel[axis],x:Math.min(w.x,cols-(axis==='w'?sel.w:w.w)),y:Math.min(w.y,rows-(axis==='h'?sel.h:w.h))}:w)});
+    setMessage(axis==='w'?'Tüm görünür kartlar aynı genişliğe getirildi.':'Tüm görünür kartlar aynı yüksekliğe getirildi.');
+  };
+
+  useEffect(()=>{
+    const kd=(e:KeyboardEvent)=>{if(e.code==='Space'&&!['INPUT','TEXTAREA','SELECT'].includes((e.target as HTMLElement)?.tagName||''))setSpacePan(true);};
+    const ku=(e:KeyboardEvent)=>{if(e.code==='Space')setSpacePan(false);};
+    window.addEventListener('keydown',kd);window.addEventListener('keyup',ku);
+    return()=>{window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);};
+  },[]);
   const selected = layout.widgets.find((w) => w.id === selectedId) ?? null;
   const selectedFieldSettings: Partial<Record<WidgetConfig['type'], { section: keyof ContentData; fields: { id: string; label: string }[] }>> = {
     announcements:{section:'announcements',fields:[{id:'title',label:'Başlık'},{id:'body',label:'Açıklama'},{id:'date',label:'Tarih'}]},
@@ -254,16 +302,20 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
       <div className="flex flex-wrap gap-2 text-xs">
         <button className="rounded border px-3 py-2" onClick={undo}>Geri Al</button>
         <button className="rounded border px-3 py-2" onClick={redo}>Yinele</button>
-        <button className="rounded bg-slate-900 px-3 py-2 text-white" onClick={fix}>Otomatik Düzelt <HelpTip text="Kartları ızgaraya dizer ve çakışma ile taşmaları gidermeye çalışır."/></button>
+        <button className="rounded bg-slate-900 px-3 py-2 text-white" onClick={fix}>Dengeli Hizala <HelpTip text="Kartları ızgaraya dizer ve çakışma ile taşmaları gidermeye çalışır."/></button>
+        <button className="rounded border px-2.5 py-2" onClick={fixCompact}>Boşluksuz Sıkıştır</button>
+        <button className="rounded border px-2.5 py-2" onClick={fixEqualGrid}>Eşit Dağıt</button>
+        <button className="rounded border px-2.5 py-2" onClick={()=>matchSelectedSize('w')}>Aynı Genişlik</button>
+        <button className="rounded border px-2.5 py-2" onClick={()=>matchSelectedSize('h')}>Aynı Yükseklik</button>
         <button className="rounded border px-3 py-2" onClick={()=>document.getElementById('saved-presets')?.scrollIntoView()}>Şablonlar <HelpTip text="Hazır düzeni önizleyip uygulayabilir veya kendi düzeninizi kaydedebilirsiniz."/></button>
         <button className="rounded border px-3 py-2" onClick={()=>void commitLayout(layoutRef.current,false)}>Taslağı Kaydet</button>
         <button className="rounded bg-blue-700 px-3 py-2 text-white" onClick={onPublish}>Ekranlara Yayınla</button>
       </div>
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
         <span className="font-semibold text-slate-700">Tuval yakınlaştırma</span>
-        {[50,75,100,125].map((value) => <button key={value} type="button" onClick={() => setZoom(value)} className={`rounded border px-2 py-1 ${zoom===value?'border-blue-600 bg-blue-50 text-blue-700':'border-slate-200'}`}>%{value}</button>)}
+        {[25,50,75,100,150,200].map((value) => <button key={value} type="button" onClick={() => setZoom(value)} className={`rounded border px-2 py-1 ${zoom===value?'border-blue-600 bg-blue-50 text-blue-700':'border-slate-200'}`}>%{value}</button>)}
         <button type="button" onClick={() => setZoom(100)} className="rounded border px-2 py-1">Ekrana Sığdır</button>
-        <input aria-label="Tuval yakınlaştırma yüzdesi" type="range" min={50} max={150} step={5} value={zoom} onChange={e=>setZoom(Number(e.target.value))} />
+        <input aria-label="Tuval yakınlaştırma yüzdesi" type="range" min={25} max={200} step={5} value={zoom} onChange={e=>setZoom(Number(e.target.value))} />
         <span className="tabular-nums">%{zoom}</span>
         <span className="mx-1 h-5 border-l" />
         <span className="font-semibold text-slate-700">Izgara</span>
@@ -279,7 +331,13 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Sol/Orta: İnteraktif 12x8 Tuval */}
         <div className="space-y-4 xl:col-span-8">
-          <div className="overflow-auto rounded-xl border border-slate-300 bg-slate-900 p-3 shadow-sm">
+          <div
+            ref={scrollWrapRef}
+            onPointerDown={(e)=>{if(spacePan||e.button===1){e.preventDefault();panRef.current={x:e.clientX,y:e.clientY,sl:scrollWrapRef.current?.scrollLeft??0,st:scrollWrapRef.current?.scrollTop??0};(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);}}}
+            onPointerMove={(e)=>{if(!panRef.current||!scrollWrapRef.current)return;scrollWrapRef.current.scrollLeft=panRef.current.sl-(e.clientX-panRef.current.x);scrollWrapRef.current.scrollTop=panRef.current.st-(e.clientY-panRef.current.y);}}
+            onPointerUp={()=>{panRef.current=null;}}
+            className={`overflow-auto rounded-xl border border-slate-300 bg-slate-900 p-3 shadow-sm ${spacePan?'cursor-grab active:cursor-grabbing':''}`}
+          >
             {/* Üst bilgi çubuğu simülasyonu */}
             {layout.header.visible && (
               <div
@@ -765,6 +823,58 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
                   })
                 }
               />
+
+              <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-xs">
+                <div className="font-semibold text-slate-800">Panel Görseli (Arka Plan)</div>
+                <div className="flex flex-wrap gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-medium hover:bg-slate-100">
+                    {selected.settings?.panelImageUrl ? 'Değiştir' : 'Görsel Ekle'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!f) return;
+                        const asset = await api.uploadMedia(f, 'image');
+                        updateWidget(selected.id, {
+                          settings: { ...selected.settings, panelImageUrl: asset.url, panelImageOpacity: selected.settings?.panelImageOpacity ?? 0.2 },
+                        });
+                        setCropPanelOpen(true);
+                      }}
+                    />
+                  </label>
+                  {selected.settings?.panelImageUrl && (
+                    <>
+                      <button type="button" onClick={() => setCropPanelOpen(true)} className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1.5 font-medium text-blue-700">Kırp / Odak</button>
+                      <button type="button" onClick={() => updateWidget(selected.id, { settings: { ...selected.settings, panelImageUrl: undefined } })} className="rounded border border-red-200 bg-red-50 px-2.5 py-1.5 font-medium text-red-700">Kaldır</button>
+                    </>
+                  )}
+                </div>
+                {selected.settings?.panelImageUrl && (
+                  <label className="block text-slate-600">
+                    Opaklık · %{Math.round((selected.settings.panelImageOpacity ?? 0.2) * 100)}
+                    <input type="range" min={0.05} max={1} step={0.05} value={selected.settings.panelImageOpacity ?? 0.2}
+                      onChange={(e) => updateWidget(selected.id, { settings: { ...selected.settings, panelImageOpacity: Number(e.target.value) } })} className="mt-1 w-full" />
+                  </label>
+                )}
+              </div>
+              {cropPanelOpen && selected.settings?.panelImageUrl && (
+                <ImageCropModal
+                  imageUrl={selected.settings.panelImageUrl}
+                  initialTransform={selected.settings.panelImageTransform}
+                  onSaveTransform={(panelImageTransform) => {
+                    updateWidget(selected.id, { settings: { ...selected.settings, panelImageTransform } });
+                    setCropPanelOpen(false);
+                  }}
+                  onSaveCroppedFile={(panelImageUrl, panelImageTransform) => {
+                    updateWidget(selected.id, { settings: { ...selected.settings, panelImageUrl, panelImageTransform } });
+                    setCropPanelOpen(false);
+                  }}
+                  onClose={() => setCropPanelOpen(false)}
+                />
+              )}
             </div>
           )}
         </div>

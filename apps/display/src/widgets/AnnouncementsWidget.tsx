@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bell, Pin } from 'lucide-react';
 import { formatShortTurkishDate, type AnnouncementItem, type ThemePalette, type WidgetConfig } from '@silvia/shared';
+import { resolveMediaUrl } from '../lib/storage';
 
 interface Props {
   items: AnnouncementItem[];
   widget: WidgetConfig;
   palette: ThemePalette;
   accent: string;
+  serverUrl?: string;
 }
 
 const PRIORITY_LABEL: Record<AnnouncementItem['priority'], string> = {
@@ -15,7 +17,7 @@ const PRIORITY_LABEL: Record<AnnouncementItem['priority'], string> = {
   normal: 'Duyuru',
 };
 
-export function AnnouncementsWidget({ items, widget, palette, accent }: Props) {
+export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl = '' }: Props) {
   const activeItems = useMemo(() => {
     const filtered = items.filter((a) => a.active);
     return filtered.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
@@ -61,10 +63,39 @@ export function AnnouncementsWidget({ items, widget, palette, accent }: Props) {
       <div key={activePage} className="silvia-fade-in flex flex-1 flex-col gap-2.5 overflow-hidden">
         {visible.map((item) => {
           const badge = badgeColors(item.priority);
+          const imgSrc = item.imageUrl ? resolveMediaUrl(item.imageUrl, serverUrl) : '';
+          const pos = item.imagePosition ?? 'top';
+          const tr = item.imageTransform;
+          const imgEl = imgSrc ? (
+            <div
+              className={
+                pos === 'left'
+                  ? 'h-20 w-24 shrink-0 overflow-hidden rounded-md'
+                  : pos === 'thumb'
+                  ? 'h-12 w-12 shrink-0 overflow-hidden rounded-md'
+                  : 'mb-2 max-h-32 w-full overflow-hidden rounded-md'
+              }
+              style={{ backgroundColor: palette.bgSecondary }}
+            >
+              <img
+                src={imgSrc}
+                alt={item.title || ''}
+                className="h-full w-full"
+                style={{
+                  objectFit: tr?.fit === 'contain' ? 'contain' : 'cover',
+                  objectPosition: `${tr?.posX ?? 50}% ${tr?.posY ?? 50}%`,
+                  transform:
+                    (tr?.zoom && tr.zoom !== 1) || tr?.rotate
+                      ? `scale(${tr?.zoom ?? 1}) rotate(${tr?.rotate ?? 0}deg)`
+                      : undefined,
+                }}
+              />
+            </div>
+          ) : null;
           return (
             <article
               key={item.id}
-              className="flex flex-1 flex-col justify-center rounded-lg border px-3.5 py-2.5 transition-colors"
+              className={`flex flex-1 ${pos === 'left' || pos === 'thumb' ? 'flex-row items-center gap-3' : 'flex-col justify-center'} rounded-lg border px-3.5 py-2.5 transition-colors`}
               style={{
                 backgroundColor: palette.surfaceElevated,
                 borderColor: item.priority === 'acil' ? palette.badgeUrgentText + '44' : palette.border,
@@ -72,6 +103,8 @@ export function AnnouncementsWidget({ items, widget, palette, accent }: Props) {
                 borderLeftColor: item.priority === 'acil' ? palette.badgeUrgentText : item.pinned ? accent : palette.border,
               }}
             >
+              {imgEl}
+              <div className="min-w-0 flex-1">
               <div className="mb-1 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <span
@@ -92,6 +125,7 @@ export function AnnouncementsWidget({ items, widget, palette, accent }: Props) {
               >
                 {item.body}
               </p>}
+              </div>
             </article>
           );
         })}

@@ -412,6 +412,7 @@ export default function App() {
             data-glass={((snapshot.appearance.material ?? (snapshot.appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined')) === 'glass' && !snapshot.appearance.reducedTransparency) ? 'on' : 'off'}
             data-floating={snapshot.appearance.floatingBars ? 'on' : 'off'}
             data-blur={(!snapshot.appearance.reducedTransparency && (snapshot.appearance.blurPx??0)>0) ? 'on' : 'off'}
+            data-reduced-motion={snapshot.appearance.reducedMotion ? 'on' : 'off'}
             data-material={snapshot.appearance.material ?? (snapshot.appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined')}
         >
           <HeaderBar
@@ -467,6 +468,7 @@ export default function App() {
                   scale={(snapshot.appearance.contentScale ?? 1) * (snapshot.appearance.fontScale || 1)}
                   gapPx={snapshot.appearance.gapPx}
                   specialDayConfig={snapshot.appearance.specialDay}
+                  kenBurns={snapshot.appearance.photoKenBurns}
                 />
               ))
             )}

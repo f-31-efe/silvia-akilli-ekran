@@ -1,5 +1,6 @@
 import {SmartData} from '../components/SmartData';
 import {QuickPasteDialog} from '../components/QuickPasteDialog';
+import {ImageCropModal} from '../components/ImageCropModal';
 import {parseFlexibleDate} from '@silvia/shared';
 import { useState } from 'react';
 import {Inbox} from 'lucide-react';
@@ -31,6 +32,7 @@ import {
   type AppearanceConfig,
   type ContentData,
   type DayOfWeek,
+  type ImageTransform,
   type LayoutConfig,
 } from '@silvia/shared';
 import { api, downloadTextFile, resolveAdminMediaUrl } from '../lib/api';
@@ -97,6 +99,13 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
   const [editPhotoFit, setEditPhotoFit] = useState<'cover' | 'contain'>('cover');
   const [selectedPhotoIds, setSelectedPhotoIds] = useState<string[]>([]);
   const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
+  const [cropTarget, setCropTarget] = useState<{
+    kind: 'photo' | 'staff' | 'staff-form' | 'announcement' | 'announcement-form';
+    id?: string;
+    url: string;
+    transform?: ImageTransform;
+    aspectClass?: string;
+  } | null>(null);
   const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
   const [editVideoTitle, setEditVideoTitle] = useState('');
   const [editVideoDesc, setEditVideoDesc] = useState('');
@@ -109,6 +118,9 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
     category: 'Genel',
     date: getIsoDateString(),
     pinned: false,
+    imageUrl: '',
+    imagePosition: 'top' as 'top' | 'left' | 'thumb',
+    imageTransform: undefined as ImageTransform | undefined,
   });
 
   const [photoTitle, setPhotoTitle] = useState('');
@@ -149,6 +161,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
     branch: '',
     group: 'ogretmen' as 'yonetim' | 'ogretmen' | 'rehberlik' | 'personel',
     photoUrl: '',
+    imageTransform: undefined as ImageTransform | undefined,
   });
 
   const [evForm, setEvForm] = useState({
@@ -266,11 +279,14 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                   date: annForm.date,
                   pinned: annForm.pinned,
                   active: true,
+                  imageUrl: annForm.imageUrl || undefined,
+                  imagePosition: annForm.imageUrl ? annForm.imagePosition : undefined,
+                  imageTransform: annForm.imageUrl ? annForm.imageTransform : undefined,
                 },
                 ...content.announcements,
               ];
               void onSaveSection('announcements', next);
-              setAnnForm({ ...annForm, title: '', body: '', pinned: false });
+              setAnnForm({ ...annForm, title: '', body: '', pinned: false, imageUrl: '', imageTransform: undefined });
               onNotify('Duyuru taslağa eklendi.');
             }}
             className="rounded-xl border border-slate-200 bg-white p-5 space-y-3"
@@ -326,6 +342,39 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                   />
                   Üste sabitle
                 </label>
+                <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50">
+                  <Upload className="h-3.5 w-3.5" /> {annForm.imageUrl ? 'Görseli Değiştir' : 'Görsel Ekle'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!f) return;
+                      const url = await handleUploadAsset(f, 'image');
+                      if (url) {
+                        setAnnForm((p) => ({ ...p, imageUrl: url }));
+                        setCropTarget({ kind: 'announcement-form', url, transform: annForm.imageTransform });
+                      }
+                    }}
+                  />
+                </label>
+                {annForm.imageUrl && (
+                  <>
+                    <select
+                      value={annForm.imagePosition}
+                      onChange={(e) => setAnnForm({ ...annForm, imagePosition: e.target.value as 'top' | 'left' | 'thumb' })}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5"
+                    >
+                      <option value="top">Üstte</option>
+                      <option value="left">Solda</option>
+                      <option value="thumb">Küçük</option>
+                    </select>
+                    <button type="button" onClick={() => setCropTarget({ kind: 'announcement-form', url: annForm.imageUrl, transform: annForm.imageTransform })} className="rounded border border-blue-200 bg-blue-50 px-2 py-1 text-blue-700">Kırp</button>
+                    <button type="button" onClick={() => setAnnForm({ ...annForm, imageUrl: '', imageTransform: undefined })} className="rounded border border-red-200 bg-red-50 px-2 py-1 text-red-700">Kaldır</button>
+                  </>
+                )}
               </div>
               <button
                 type="submit"
@@ -372,6 +421,42 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                       <span className="text-[11px] text-slate-400">{a.date} · {a.category}</span>
                     </div>
                     <p className="mt-1 text-xs text-slate-600">{a.body}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                      {a.imageUrl && <img src={resolveAdminMediaUrl(a.imageUrl)} alt="" className="h-8 w-12 rounded object-cover border" />}
+                      <label className="cursor-pointer rounded border border-slate-200 px-2 py-0.5 text-slate-600 hover:bg-slate-50">
+                        {a.imageUrl ? 'Görsel Değiştir' : 'Görsel Ekle'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!f) return;
+                            const url = await handleUploadAsset(f, 'image');
+                            if (url) {
+                              void onSaveSection('announcements', content.announcements.map((x) => (x.id === a.id ? { ...x, imageUrl: url, imagePosition: x.imagePosition ?? 'top' } : x)));
+                              setCropTarget({ kind: 'announcement', id: a.id, url, transform: a.imageTransform });
+                            }
+                          }}
+                        />
+                      </label>
+                      {a.imageUrl && (
+                        <>
+                          <select
+                            value={a.imagePosition ?? 'top'}
+                            onChange={(e) => void onSaveSection('announcements', content.announcements.map((x) => (x.id === a.id ? { ...x, imagePosition: e.target.value as 'top' | 'left' | 'thumb' } : x)))}
+                            className="rounded border border-slate-200 bg-white px-1.5 py-0.5"
+                          >
+                            <option value="top">Üstte</option>
+                            <option value="left">Solda</option>
+                            <option value="thumb">Küçük</option>
+                          </select>
+                          <button type="button" onClick={() => setCropTarget({ kind: 'announcement', id: a.id, url: a.imageUrl!, transform: a.imageTransform })} className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-blue-700">Kırp</button>
+                          <button type="button" onClick={() => void onSaveSection('announcements', content.announcements.map((x) => (x.id === a.id ? { ...x, imageUrl: undefined, imageTransform: undefined } : x)))} className="rounded border border-red-200 bg-red-50 px-2 py-0.5 text-red-700">Kaldır</button>
+                        </>
+                      )}
+                    </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <button type="button" onClick={() => void onSaveSection('announcements',[...content.announcements,{...a,id:generateId('ann'),title:a.title+' (kopya)',date:getIsoDateString()}])} className="rounded border px-2 py-1 text-[11px]">Çoğalt</button>
@@ -507,7 +592,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                         if (url) {
                           added.push({
                             id: generateId('ph'),
-                            title: (files.length === 1 && photoTitle.trim()) || f.name.replace(/\.[^.]+$/, ''),
+                            title: files.length === 1 ? photoTitle.trim() : '',
                             caption: photoCaption.trim() || undefined,
                             imageUrl: url,
                             order: orderedPhotos.length + added.length + 1,
@@ -748,13 +833,21 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                       ) : (
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="truncate text-xs font-semibold text-slate-900">{ph.title}</div>
+                            <div className="truncate text-xs font-semibold text-slate-900">{ph.title || <span className="italic text-slate-400">Başlıksız</span>}</div>
                             {ph.caption && <div className="truncate text-[11px] text-slate-500">{ph.caption}</div>}
                             <div className="text-[10px] text-slate-400 mt-0.5">
                               {ph.durationSeconds ? `${ph.durationSeconds}s` : 'Varsayılan süre'} · {ph.fit === 'contain' ? 'Sığdır' : 'Kapla'}
                             </div>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              title="Kırp / Odak"
+                              onClick={() => setCropTarget({ kind: 'photo', id: ph.id, url: ph.imageUrl, transform: ph.imageTransform })}
+                              className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700"
+                            >
+                              Kırp
+                            </button>
                             <button
                               type="button"
                               title="Düzenle"
@@ -1541,11 +1634,12 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                   branch: staffForm.branch.trim(),
                   group: staffForm.group,
                   photoUrl: staffForm.photoUrl || undefined,
+                  imageTransform: staffForm.photoUrl ? staffForm.imageTransform : undefined,
                   order: content.staff.length + 1,
                   active: true,
                 },
               ]);
-              setStaffForm({ ...staffForm, name: '', role: '', branch: '', photoUrl: '' });
+              setStaffForm({ ...staffForm, name: '', role: '', branch: '', photoUrl: '', imageTransform: undefined });
               onNotify('Kadro üyesi eklendi.');
             }}
             className="rounded-xl border border-slate-200 bg-white p-5 space-y-3"
@@ -1596,9 +1690,13 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                   className="hidden"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
+                    e.target.value = '';
                     if (!f) return;
                     const url = await handleUploadAsset(f, 'image');
-                    if (url) setStaffForm((p) => ({ ...p, photoUrl: url }));
+                    if (url) {
+                      setStaffForm((p) => ({ ...p, photoUrl: url }));
+                      setCropTarget({ kind: 'staff-form', url, transform: staffForm.imageTransform, aspectClass: 'aspect-square' });
+                    }
                   }}
                 />
               </label>
@@ -1624,13 +1722,51 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                     <div className="truncate text-xs text-slate-500">{[m.role,m.branch].filter((value)=>value?.trim()).join(' · ')}</div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void onSaveSection('staff', content.staff.filter((x) => x.id !== m.id))}
-                  className="text-slate-400 hover:text-red-600"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  <label className="cursor-pointer rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-50">
+                    Değiştir
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!f) return;
+                        const url = await handleUploadAsset(f, 'image');
+                        if (url) {
+                          void onSaveSection('staff', content.staff.map((x) => (x.id === m.id ? { ...x, photoUrl: url } : x)));
+                          setCropTarget({ kind: 'staff', id: m.id, url, transform: m.imageTransform, aspectClass: 'aspect-square' });
+                        }
+                      }}
+                    />
+                  </label>
+                  {m.photoUrl && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setCropTarget({ kind: 'staff', id: m.id, url: m.photoUrl!, transform: m.imageTransform, aspectClass: 'aspect-square' })}
+                        className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700"
+                      >
+                        Kırp
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void onSaveSection('staff', content.staff.map((x) => (x.id === m.id ? { ...x, photoUrl: undefined, imageTransform: undefined } : x)))}
+                        className="rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-700"
+                      >
+                        Kaldır
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void onSaveSection('staff', content.staff.filter((x) => x.id !== m.id))}
+                    className="ml-1 text-slate-400 hover:text-red-600"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -1904,6 +2040,44 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
         else if(activeTab==='calendar') await onSaveSection('calendarEvents',[...content.calendarEvents,...lines.map(line=>{const [dateText,...title]=line.split('|');const date=parseFlexibleDate(dateText.trim());if(!date||!title.join('|').trim())throw Error('Takvim satırı GG.AA.YYYY | Başlık biçiminde olmalı.');return {id:generateId('event'),date,title:title.join('|').trim(),type:'etkinlik' as const}})]);
         onNotify('Yapıştırılan kayıtlar taslağa eklendi.');
       }}/>}
+      {cropTarget && (
+        <ImageCropModal
+          imageUrl={cropTarget.url}
+          initialTransform={cropTarget.transform}
+          aspectClass={cropTarget.aspectClass}
+          onSaveTransform={(transform) => {
+            if (cropTarget.kind === 'photo' && cropTarget.id) {
+              void onSaveSection('photos', content.photos.map((x) => (x.id === cropTarget.id ? { ...x, imageTransform: transform } : x)));
+            } else if (cropTarget.kind === 'staff' && cropTarget.id) {
+              void onSaveSection('staff', content.staff.map((x) => (x.id === cropTarget.id ? { ...x, imageTransform: transform } : x)));
+            } else if (cropTarget.kind === 'staff-form') {
+              setStaffForm((p) => ({ ...p, imageTransform: transform }));
+            } else if (cropTarget.kind === 'announcement' && cropTarget.id) {
+              void onSaveSection('announcements', content.announcements.map((x) => (x.id === cropTarget.id ? { ...x, imageTransform: transform } : x)));
+            } else if (cropTarget.kind === 'announcement-form') {
+              setAnnForm((p) => ({ ...p, imageTransform: transform }));
+            }
+            setCropTarget(null);
+            onNotify('Görsel odak/ölçek ayarları kaydedildi.');
+          }}
+          onSaveCroppedFile={(newUrl, transform) => {
+            if (cropTarget.kind === 'photo' && cropTarget.id) {
+              void onSaveSection('photos', content.photos.map((x) => (x.id === cropTarget.id ? { ...x, imageUrl: newUrl, imageTransform: transform } : x)));
+            } else if (cropTarget.kind === 'staff' && cropTarget.id) {
+              void onSaveSection('staff', content.staff.map((x) => (x.id === cropTarget.id ? { ...x, photoUrl: newUrl, imageTransform: transform } : x)));
+            } else if (cropTarget.kind === 'staff-form') {
+              setStaffForm((p) => ({ ...p, photoUrl: newUrl, imageTransform: transform }));
+            } else if (cropTarget.kind === 'announcement' && cropTarget.id) {
+              void onSaveSection('announcements', content.announcements.map((x) => (x.id === cropTarget.id ? { ...x, imageUrl: newUrl, imageTransform: transform } : x)));
+            } else if (cropTarget.kind === 'announcement-form') {
+              setAnnForm((p) => ({ ...p, imageUrl: newUrl, imageTransform: transform }));
+            }
+            setCropTarget(null);
+            onNotify('Kırpılmış yeni görsel kaydedildi.');
+          }}
+          onClose={() => setCropTarget(null)}
+        />
+      )}
     </div>
   );
 }
