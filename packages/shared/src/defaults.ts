@@ -189,6 +189,18 @@ export const DEFAULT_LAYOUT: LayoutConfig = {
       zIndex: 11,
       settings: {},
     },
+    {
+      id: 'w-custom-panel',
+      type: 'custom-panel',
+      title: 'Serbest Panel',
+      x: 4,
+      y: 0,
+      w: 4,
+      h: 4,
+      visible: false,
+      zIndex: 12,
+      settings: { customBlocks: [] },
+    },
   ],
 };
 

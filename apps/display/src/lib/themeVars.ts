@@ -33,6 +33,19 @@ export function resolveAppearanceStyle(appearance: AppearanceConfig, serverUrl =
     patternClass = 'bg-pattern-soft-dots';
   }
 
+  const dim = Math.max(0, Math.min(0.85, appearance.backgroundDimOpacity ?? 0.32));
+  const shadowValue =
+    appearance.shadowIntensity === 'none'
+      ? 'none'
+      : appearance.shadowIntensity === 'medium'
+      ? paletteShadow(p.isDark, true)
+      : paletteShadow(p.isDark, false);
+
+  function paletteShadow(dark: boolean, medium: boolean): string {
+    if (dark) return medium ? '0 10px 28px rgba(0,0,0,0.45)' : '0 2px 8px rgba(0,0,0,0.28)';
+    return medium ? '0 10px 26px rgba(15,23,42,0.12)' : '0 1px 3px rgba(15,23,42,0.06)';
+  }
+
   const style: CSSProperties = {
     '--font-heading': getFontCssFamily(appearance.headingFont),
     '--font-body': getFontCssFamily(appearance.bodyFont),
@@ -43,6 +56,8 @@ export function resolveAppearanceStyle(appearance: AppearanceConfig, serverUrl =
     '--silvia-surface-elevated': p.surfaceElevated,
     '--silvia-border': p.border,
     '--silvia-border-strong': p.borderStrong,
+    '--silvia-border-width': `${appearance.cardBorderWidthPx ?? 1}px`,
+    '--silvia-shadow': shadowValue,
     '--silvia-text': p.textPrimary,
     '--silvia-text-secondary': p.textSecondary,
     '--silvia-text-muted': p.textMuted,
@@ -61,14 +76,20 @@ export function resolveAppearanceStyle(appearance: AppearanceConfig, serverUrl =
     '--silvia-pattern-color': patternColor,
     '--silvia-blur': `${Math.max(0,Math.min(24,appearance.blurPx??0))}px`,
     '--silvia-material': appearance.material ?? (appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined'),
-    backgroundImage: appearance.backgroundStyle === 'school-photo' && appearance.backgroundImageUrl
-      ? `linear-gradient(rgba(0,0,0,.32),rgba(0,0,0,.32)), url(${JSON.stringify(resolveMediaUrl(appearance.backgroundImageUrl, serverUrl))})`
-      : appearance.backgroundStyle === 'tinted-frame' ? `linear-gradient(150deg, ${p.bg}, ${p.bgSecondary})` : undefined,
+    backgroundImage:
+      appearance.backgroundStyle === 'custom-gradient' && appearance.customGradient
+        ? appearance.customGradient
+        : appearance.backgroundStyle === 'school-photo' && appearance.backgroundImageUrl
+        ? `linear-gradient(rgba(0,0,0,${dim}),rgba(0,0,0,${dim})), url(${JSON.stringify(resolveMediaUrl(appearance.backgroundImageUrl, serverUrl))})`
+        : appearance.backgroundStyle === 'tinted-frame'
+        ? `linear-gradient(150deg, ${p.bg}, ${p.bgSecondary})`
+        : undefined,
     backgroundSize: 'cover',
     backgroundPosition: 'center',
     backgroundColor: p.bg,
     color: p.textPrimary,
     fontFamily: getFontCssFamily(appearance.bodyFont),
+    letterSpacing: appearance.letterSpacingPx ? `${appearance.letterSpacingPx}px` : undefined,
   } as CSSProperties;
 
   return { theme, accent, accentSoft, style, patternClass };

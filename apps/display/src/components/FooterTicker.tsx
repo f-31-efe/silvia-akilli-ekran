@@ -7,9 +7,10 @@ interface Props {
   accent: string;
   connected: boolean;
   demoMode: boolean;
+  heightOverridePx?: number;
 }
 
-export function FooterTicker({ footer, branding, palette, accent, connected, demoMode }: Props) {
+export function FooterTicker({ footer, branding, palette, accent, connected, demoMode, heightOverridePx }: Props) {
   if (!footer.visible) return null;
 
   const items = footer.items.length > 0 ? footer.items : [branding.schoolName];
@@ -19,7 +20,7 @@ export function FooterTicker({ footer, branding, palette, accent, connected, dem
     <footer
       className="flex shrink-0 items-center overflow-hidden"
       style={{
-        height: `${footer.heightPx}px`,
+        height: `${heightOverridePx ?? footer.heightPx}px`,
         backgroundColor: palette.tickerBg,
         color: palette.tickerText,
       }}

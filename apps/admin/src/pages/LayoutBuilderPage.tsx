@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {HelpTip} from '../components/HelpTip';
+import {CustomBlocksEditor} from '../components/CustomBlocksEditor';
 import {
   Eye,
   EyeOff,
@@ -755,6 +756,15 @@ export function LayoutBuilderPage({ snapshot, onSaveLayout, onResetDefaults,onPu
                   Kalori bilgisini göster
                 </label>
               )}
+
+              <CustomBlocksEditor
+                blocks={selected.settings?.customBlocks ?? []}
+                onChange={(customBlocks) =>
+                  updateWidget(selected.id, {
+                    settings: { ...selected.settings, customBlocks },
+                  })
+                }
+              />
             </div>
           )}
         </div>

@@ -19,6 +19,7 @@ interface Props {
   serverUrl: string;
   palette: ThemePalette;
   accent: string;
+  heightOverridePx?: number;
 }
 
 export function HeaderBar({
@@ -29,6 +30,7 @@ export function HeaderBar({
   serverUrl,
   palette,
   accent,
+  heightOverridePx,
 }: Props) {
   const bell = useMemo(() => computeBellStatus(bellSchedule, now), [bellSchedule, now]);
   if (!header.visible) return null;
@@ -41,7 +43,7 @@ export function HeaderBar({
     <header
       className="flex shrink-0 items-center justify-between gap-6 px-6"
       style={{
-        height: `${header.heightPx}px`,
+        height: `${heightOverridePx ?? header.heightPx}px`,
         backgroundColor: palette.headerBg,
         color: palette.headerText,
         borderBottom: `3px solid ${borderColor}`,

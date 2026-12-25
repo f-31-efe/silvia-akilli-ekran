@@ -9,6 +9,7 @@ import {
   Flag,
   Home,
   Image as ImageIcon,
+  Layers,
   Newspaper,
   ShieldCheck,
   Users,
@@ -31,6 +32,7 @@ import { CalendarWidget } from '../widgets/CalendarWidget';
 import { DormMenuWidget } from '../widgets/DormMenuWidget';
 import { DormDutyWidget } from '../widgets/DormDutyWidget';
 import { SpecialDayWidget } from '../widgets/SpecialDayWidget';
+import { CustomPanelWidget } from '../widgets/CustomPanelWidget';
 import type { SpecialDayConfig } from '@silvia/shared';
 
 const WIDGET_ICONS: Record<WidgetType, ReactNode> = {
@@ -45,6 +47,7 @@ const WIDGET_ICONS: Record<WidgetType, ReactNode> = {
   'dorm-menu': <Utensils className="h-4 w-4" />,
   'dorm-duty': <Home className="h-4 w-4" />,
   'special-day': <Flag className="h-4 w-4" />,
+  'custom-panel': <Layers className="h-4 w-4" />,
 };
 
 interface Props {
@@ -188,6 +191,16 @@ function WidgetCardView({
             accent={widgetAccent}
           />
         );
+      case 'custom-panel':
+        return (
+          <CustomPanelWidget
+            blocks={widget.settings?.customBlocks ?? []}
+            now={now}
+            serverUrl={serverUrl}
+            palette={palette}
+            accent={widgetAccent}
+          />
+        );
       default:
         return null;
     }
@@ -202,12 +215,11 @@ function WidgetCardView({
         zIndex: widget.zIndex,
         backgroundColor: `color-mix(in srgb, ${palette.surface} ${widget.settings?.backgroundOpacity ?? 100}%, transparent)`,
         borderColor: widget.settings?.accentOverride || palette.border,
+        borderWidth: 'var(--silvia-border-width, 1px)',
         margin: `${(widget.settings?.gapPx ?? gapPx) / 2}px`,
         '--font-scale': String(widgetScale),
         borderRadius: `${radiusPx}px`,
-        boxShadow: palette.isDark
-          ? '0 1px 0 rgba(255,255,255,0.03)'
-          : '0 1px 2px rgba(15, 23, 42, 0.04)',
+        boxShadow: 'var(--silvia-shadow)',
       } as CSSProperties}
     >
       {/* Kart başlığı */}
@@ -250,7 +262,7 @@ function WidgetCardView({
       >
         {!hasWidgetContent(widget.type,content) ? <div className="flex h-full items-center justify-center text-center text-sm"
           style={{color:palette.textMuted}}>Bu modül için henüz içerik eklenmedi.</div> : isMedia ? renderContent() : <AutoScroll enabled={widget.settings?.autoScroll !== false}
-          speed={widget.settings?.scrollSpeed}>{renderContent()}</AutoScroll>}
+          speed={widget.settings?.scrollSpeed}>{renderContent()}{widget.type !== 'custom-panel' && widget.settings?.customBlocks?.some(b => b.visible) && <div className="mt-2.5"><CustomPanelWidget blocks={widget.settings.customBlocks} now={now} serverUrl={serverUrl} palette={palette} accent={widgetAccent} /></div>}</AutoScroll>}
       </div>
     </section>
   );

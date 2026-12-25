@@ -16,5 +16,6 @@ export function hasWidgetContent(type:WidgetType,c:ContentData):boolean {
     case 'dorm-menu': return c.dormMenus.some(x=>x.lunch.length>0);
     case 'dorm-duty': return c.dormDuties.length>0;
     case 'special-day': return true;
+    case 'custom-panel': return true;
   }
 }

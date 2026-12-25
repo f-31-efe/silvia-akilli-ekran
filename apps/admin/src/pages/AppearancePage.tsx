@@ -30,6 +30,7 @@ const BG_STYLES: { id: BackgroundStyle; label: string }[] = [
   { id: 'subtle-grid', label: 'İnce Izgara' },
   { id: 'soft-dots', label: 'Hafif Nokta' },
   { id: 'school-photo', label: 'Okul Fotoğrafı' },
+  { id: 'custom-gradient', label: 'Özel Gradyan' },
 ];
 
 export function AppearancePage({
@@ -183,6 +184,53 @@ export function AppearancePage({
                 onChange={e => void onUpdateAppearance({ reducedTransparency: e.target.checked })}/>
               Yüksek performans / Şeffaflığı azalt
             </label>
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={appearance.showOfflineIndicator !== false}
+                onChange={e => void onUpdateAppearance({ showOfflineIndicator: e.target.checked })}/>
+              Bağlantı kopunca küçük &quot;Çevrimdışı Mod&quot; uyarısı göster
+            </label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+              <label className="text-slate-700">Üst bar yüksekliği
+                <select className="mt-1 block w-full rounded-lg border p-2" value={appearance.headerSize ?? 'normal'}
+                  onChange={e => void onUpdateAppearance({ headerSize: e.target.value as 'compact' | 'normal' | 'large' })}>
+                  <option value="compact">İnce</option><option value="normal">Normal</option><option value="large">Geniş</option>
+                </select>
+              </label>
+              <label className="text-slate-700">Alt bar yüksekliği
+                <select className="mt-1 block w-full rounded-lg border p-2" value={appearance.footerSize ?? 'normal'}
+                  onChange={e => void onUpdateAppearance({ footerSize: e.target.value as 'compact' | 'normal' | 'large' })}>
+                  <option value="compact">İnce</option><option value="normal">Normal</option><option value="large">Geniş</option>
+                </select>
+              </label>
+              <label className="text-slate-700">Kart kenarlık kalınlığı
+                <select className="mt-1 block w-full rounded-lg border p-2" value={appearance.cardBorderWidthPx ?? 1}
+                  onChange={e => void onUpdateAppearance({ cardBorderWidthPx: Number(e.target.value) as 0 | 1 | 2 })}>
+                  <option value={0}>0 px (Yok)</option><option value={1}>1 px (İnce)</option><option value={2}>2 px (Belirgin)</option>
+                </select>
+              </label>
+              <label className="text-slate-700">Gölge yoğunluğu
+                <select className="mt-1 block w-full rounded-lg border p-2" value={appearance.shadowIntensity ?? 'soft'}
+                  onChange={e => void onUpdateAppearance({ shadowIntensity: e.target.value as 'none' | 'soft' | 'medium' })}>
+                  <option value="none">Yok</option><option value="soft">Hafif</option><option value="medium">Orta</option>
+                </select>
+              </label>
+              <label className="text-slate-700">Harf aralığı · {(appearance.letterSpacingPx ?? 0).toFixed(1)}px
+                <input type="range" min={-0.5} max={2} step={0.1} value={appearance.letterSpacingPx ?? 0} className="mt-1 block w-full"
+                  onChange={e => void onUpdateAppearance({ letterSpacingPx: Number(e.target.value) })}/>
+              </label>
+              <label className="text-slate-700">Fotoğraf karartma perdesi · %{Math.round((appearance.backgroundDimOpacity ?? 0.32) * 100)}
+                <input type="range" min={0} max={0.85} step={0.05} value={appearance.backgroundDimOpacity ?? 0.32} className="mt-1 block w-full"
+                  onChange={e => void onUpdateAppearance({ backgroundDimOpacity: Number(e.target.value) })}/>
+              </label>
+            </div>
+            {appearance.backgroundStyle === 'custom-gradient' && (
+              <label className="block text-xs text-slate-700">Özel gradyan CSS
+                <input type="text" className="mt-1 block w-full rounded-lg border p-2 text-xs"
+                  placeholder="linear-gradient(135deg, #0F2B52 0%, #1E3A5F 50%, #355B4C 100%)"
+                  value={appearance.customGradient ?? ''}
+                  onChange={e => void onUpdateAppearance({ customGradient: e.target.value })}/>
+              </label>
+            )}
             <div className="flex flex-wrap gap-2">
               {([['Keskin', 2], ['Dengeli', 12], ['Yuvarlak iOS', 22]] as const).map(([name, radius]) =>
                 <button key={name} type="button" className="rounded-lg border px-3 py-1.5 text-xs"

@@ -46,6 +46,7 @@ export default function App() {
   const [autoStartBusy,setAutoStartBusy]=useState(false);
   const [autoStartError,setAutoStartError]=useState('');
   const [searchingServer, setSearchingServer] = useState(false);
+  const [lastDiscoveryStatus, setLastDiscoveryStatus] = useState<string>('');
   const cornerClicksRef = useRef<{ count: number; lastTs: number }>({ count: 0, lastTs: 0 });
 
   const socketRef = useRef<Socket | null>(null);
@@ -138,6 +139,38 @@ export default function App() {
     }
   };
 
+  // Kademeli otomatik UDP sunucu keşfi (2s → 4s → 8s → 15s) bağlantı kopukken
+  useEffect(() => {
+    const desktop = window.silviaDesktop;
+    if (!desktop || connected) return;
+    const delays = [2000, 4000, 8000, 15000];
+    let step = 0;
+    let timer: number | undefined;
+    let cancelled = false;
+    const attempt = async () => {
+      if (cancelled || connected) return;
+      const found = await desktop.discoverServer();
+      const timeStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      if (found) {
+        setLastDiscoveryStatus(`${timeStr} · Bulundu: ${found}`);
+        if (found !== serverUrl) {
+          persistServerUrl(found);
+          setServerUrlState(found);
+        }
+        return;
+      }
+      setLastDiscoveryStatus(`${timeStr} · Yanıt yok (${delays[Math.min(step, delays.length - 1)] / 1000}s sonra tekrar)`);
+      const nextDelay = delays[Math.min(step, delays.length - 1)];
+      step++;
+      if (!cancelled) timer = window.setTimeout(() => void attempt(), nextDelay);
+    };
+    timer = window.setTimeout(() => void attempt(), delays[0]);
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [connected, serverUrl]);
+
   const handleAutoDiscover = async () => {
     if (!window.silviaDesktop) {
       showToast({
@@ -150,7 +183,9 @@ export default function App() {
     setSearchingServer(true);
     try {
       const found = await window.silviaDesktop.discoverServer();
+      const timeStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       if (found) {
+        setLastDiscoveryStatus(`${timeStr} · Bulundu: ${found}`);
         setDraftUrl(found);
         handleUpdateServerUrl(found);
         showToast({
@@ -159,6 +194,7 @@ export default function App() {
           durationSeconds: 5,
         });
       } else {
+        setLastDiscoveryStatus(`${timeStr} · Ağda sunucu bulunamadı`);
         showToast({
           title: 'Sunucu Bulunamadı',
           message: 'Ağda yanıt veren sunucu algılanamadı. Manuel IP girebilirsiniz.',
@@ -386,6 +422,7 @@ export default function App() {
             serverUrl={serverUrl}
             palette={resolved.theme.palette}
             accent={resolved.accent}
+            heightOverridePx={snapshot.appearance.headerSize === 'compact' ? 58 : snapshot.appearance.headerSize === 'large' ? 96 : undefined}
           />
 
             {specialDay && snapshot.appearance.specialDay?.presentation === 'banner' &&
@@ -444,10 +481,11 @@ export default function App() {
             accent={resolved.accent}
             connected={connected}
             demoMode={demoMode}
+            heightOverridePx={snapshot.appearance.footerSize === 'compact' ? 34 : snapshot.appearance.footerSize === 'large' ? 58 : undefined}
           />
 
           {/* Bağlantı kopma uyarısı (önbellekten göstermeye devam eder) */}
-          {!connected && !demoMode && (
+          {!connected && !demoMode && snapshot.appearance.showOfflineIndicator !== false && (
             <div
               className="fixed right-4 top-20 z-30 flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium"
               style={{
@@ -457,7 +495,7 @@ export default function App() {
               }}
             >
               <WifiOff className="h-3.5 w-3.5" />
-              <span>Önbellekten gösteriliyor · Yeniden bağlanılıyor</span>
+              <span>Çevrimdışı Mod · Önbellekten gösteriliyor</span>
             </div>
           )}
 
@@ -543,15 +581,20 @@ export default function App() {
                   </button>
                 </div>
                 {window.silviaDesktop && (
-                  <button
-                    type="button"
-                    disabled={searchingServer}
-                    onClick={() => void handleAutoDiscover()}
-                    className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-60"
-                  >
-                    <Search className="h-3.5 w-3.5" />
-                    {searchingServer ? 'Yerel ağ taranıyor…' : 'Ağda Sunucu Otomatik Bul (UDP)'}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={searchingServer}
+                      onClick={() => void handleAutoDiscover()}
+                      className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-60"
+                    >
+                      <Search className="h-3.5 w-3.5" />
+                      {searchingServer ? 'Yerel ağ taranıyor…' : 'Ağda Sunucuyu Yeniden Ara'}
+                    </button>
+                    {lastDiscoveryStatus && (
+                      <div className="mt-1.5 text-[11px] text-slate-400">{lastDiscoveryStatus}</div>
+                    )}
+                  </>
                 )}
               </div>
 

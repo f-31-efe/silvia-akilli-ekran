@@ -165,6 +165,10 @@ export default function App() {
     }
     setPublishing(true);
     try {
+      if (localStorage.getItem('silvia.admin.offlineDraft')) {
+        await api.importBackup(snapshot!);
+        localStorage.removeItem('silvia.admin.offlineDraft');
+      }
       const res = await api.publish('Yönetim panelinden yayınlandı');
       setSnapshot(res.published);
       setHasUnpublished(false);
@@ -173,29 +177,42 @@ export default function App() {
       setHistory(hist);
       notify(`Sürüm v${res.published.version} tüm bağlı akıllı tahtalara yayınlandı.`);
     } catch (err) {
-      notify((err as Error).message, true);
+      if (snapshot) {
+        try { localStorage.setItem('silvia.admin.offlineDraft', JSON.stringify(snapshot)); } catch {}
+      }
+      notify(`Bağlantı sorunu — taslak yerelde korundu. (${(err as Error).message})`, true);
     } finally {
       setPublishing(false);
     }
   };
 
   const handleSaveLayout = useCallback(async (layout: LayoutConfig) => {
-    setSnapshot((prev) => (prev ? { ...prev, layout } : prev));
+    setSnapshot((prev) => {
+      const next = prev ? { ...prev, layout } : prev;
+      if (next) { try { localStorage.setItem('silvia.admin.offlineDraft', JSON.stringify(next)); } catch {} }
+      return next;
+    });
     try {
       const res = await api.updateLayout(layout);
+      localStorage.removeItem('silvia.admin.offlineDraft');
       setHasUnpublished(res.hasUnpublishedChanges);
     } catch (err) {
-      notify((err as Error).message, true);
+      notify(`Taslak yerelde saklandı: ${(err as Error).message}`, true);
     }
   }, [notify]);
 
   const handleUpdateAppearance = async (patch: Partial<AppearanceConfig>) => {
-    setSnapshot((prev) => (prev ? { ...prev, appearance: { ...prev.appearance, ...patch } } : prev));
+    setSnapshot((prev) => {
+      const next = prev ? { ...prev, appearance: { ...prev.appearance, ...patch } } : prev;
+      if (next) { try { localStorage.setItem('silvia.admin.offlineDraft', JSON.stringify(next)); } catch {} }
+      return next;
+    });
     try {
       const res = await api.updateAppearance(patch);
+      localStorage.removeItem('silvia.admin.offlineDraft');
       setHasUnpublished(res.hasUnpublishedChanges);
     } catch (err) {
-      notify((err as Error).message, true);
+      notify(`Taslak yerelde saklandı: ${(err as Error).message}`, true);
     }
   };
 

@@ -35,6 +35,11 @@ jobs:
         working-directory: apps/display
         run: npx electron-builder --config electron-builder.json --win --publish never
 
+      - name: Release dosyalarını kontrol et
+        run: |
+          ls apps/admin/release
+          ls apps/display/release
+
       - name: Her iki kurulumu tek Published sürüm olarak yayınla
         uses: softprops/action-gh-release@v2
         with:

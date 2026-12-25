@@ -7,6 +7,7 @@ import {
   Flag,
   Home,
   Image as ImageIcon,
+  Layers,
   Newspaper,
   ShieldCheck,
   Users,
@@ -38,6 +39,7 @@ const ICONS: Record<WidgetType, typeof Bell> = {
   'dorm-menu': Utensils,
   'dorm-duty': Home,
   'special-day': Flag,
+  'custom-panel': Layers,
 };
 
 interface Props {
@@ -202,6 +204,15 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
           <div className="flex h-full flex-col items-center justify-center rounded p-1 text-center text-[8px]" style={{ backgroundColor: p.surfaceElevated }}>
             <Flag className="mb-0.5 h-3 w-3" style={{ color: widgetAccent }} />
             <div className="font-semibold" style={{ color: p.textPrimary }}>{label}</div>
+          </div>
+        );
+      }
+      case 'custom-panel': {
+        const count = (w.settings?.customBlocks ?? []).filter((b) => b.visible).length;
+        return (
+          <div className="flex h-full flex-col items-center justify-center rounded p-1 text-center text-[8px]" style={{ backgroundColor: p.surfaceElevated }}>
+            <Layers className="mb-0.5 h-3 w-3" style={{ color: widgetAccent }} />
+            <div className="font-semibold" style={{ color: p.textPrimary }}>{count} blok</div>
           </div>
         );
       }

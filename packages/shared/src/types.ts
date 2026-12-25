@@ -9,7 +9,8 @@ export type WidgetType =
   | 'calendar'
   | 'dorm-menu'
   | 'dorm-duty'
-  | 'special-day';
+  | 'special-day'
+  | 'custom-panel';
 
 export type DayOfWeek =
   | 'pazartesi'
@@ -158,11 +159,35 @@ export const WIDGET_CATALOG: WidgetMeta[] = [
     minW: 2,
     minH: 2,
   },
+  {
+    type: 'custom-panel',
+    label: 'Serbest Panel (Bloklar)',
+    description: 'Metin, tablo, resim, liste ve tarih sayacı blokları',
+    defaultW: 4,
+    defaultH: 4,
+    minW: 2,
+    minH: 2,
+  },
 ];
 
 // 12 sütun x 8 satır esnek 16:9 ızgara
 export const GRID_COLS = 12;
 export const GRID_ROWS = 8;
+
+export type CustomBlockType = 'text' | 'table' | 'image' | 'list' | 'countdown';
+
+export interface CustomBlock {
+  id: string;
+  type: CustomBlockType;
+  title?: string;
+  visible: boolean;
+  text?: string;
+  headers?: string[];
+  rows?: string[][];
+  images?: string[];
+  items?: string[];
+  targetDate?: string;
+}
 
 export interface WidgetConfig {
   id: string;
@@ -193,6 +218,7 @@ export interface WidgetConfig {
     accentOverride?: string;
     paddingPx?: number;
     gapPx?: number;
+    customBlocks?: CustomBlock[];
   };
 }
 
@@ -232,7 +258,7 @@ export type FontFamilyId =
   | 'merriweather'
   | 'outfit';
 
-export type BackgroundStyle = 'solid' | 'subtle-grid' | 'soft-dots' | 'tinted-frame' | 'school-photo';
+export type BackgroundStyle = 'solid' | 'subtle-grid' | 'soft-dots' | 'tinted-frame' | 'school-photo' | 'custom-gradient';
 
 export interface ThemePalette {
   bg: string;
@@ -298,7 +324,15 @@ export interface LayoutPreset {
 }
 export interface AppearanceConfig {
   hideEmptyWidgets?: boolean;
+  showOfflineIndicator?: boolean;
   contentScale?: number;
+  headerSize?: 'compact' | 'normal' | 'large';
+  footerSize?: 'compact' | 'normal' | 'large';
+  cardBorderWidthPx?: 0 | 1 | 2;
+  shadowIntensity?: 'none' | 'soft' | 'medium';
+  letterSpacingPx?: number;
+  backgroundDimOpacity?: number;
+  customGradient?: string;
   requiredFields?: Partial<Record<keyof ContentData, string[]>>;
   blurPx?: number;
   floatingBars?: boolean;
