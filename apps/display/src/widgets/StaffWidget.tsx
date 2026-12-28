@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Users } from 'lucide-react';
 import type { StaffMember, ThemePalette, WidgetConfig } from '@silvia/shared';
 import { resolveMediaUrl } from '../lib/storage';
+import { CachedImage } from '../components/CachedImage';
 
 interface Props {
   staff: StaffMember[];
@@ -88,7 +89,7 @@ export function StaffWidget({ staff, widget, serverUrl, palette, accent }: Props
                   className={`relative ${avatarClass} shrink-0 overflow-hidden rounded-full border`}
                   style={{ borderColor: palette.borderStrong }}
                 >
-                  <img
+                  <CachedImage
                     src={photo}
                     alt={member.name}
                     className="h-full w-full object-cover"

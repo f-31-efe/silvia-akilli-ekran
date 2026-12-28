@@ -10,6 +10,7 @@ import {
   type ThemePalette,
 } from '@silvia/shared';
 import { resolveMediaUrl } from '../lib/storage';
+import { CachedImage } from './CachedImage';
 
 interface Props {
   branding: BrandingConfig;
@@ -52,7 +53,7 @@ export function HeaderBar({
       {/* Sol: Logo + Okul Adı */}
       <div className="flex min-w-0 items-center gap-4">
         {header.showLogo && (
-          <img
+          <CachedImage
             src={schoolLogo}
             alt={branding.schoolName}
             className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-black/10 bg-white"

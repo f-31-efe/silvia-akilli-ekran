@@ -100,23 +100,21 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
         return items.length ? (
           <div className="flex h-full min-h-0 flex-col gap-1 overflow-hidden">
             {items.map((item) => {
-              const position = item.imagePosition ?? 'top';
               const transform = item.imageTransform;
-              const imageClass = position === 'left'
-                ? 'relative h-full w-1/3 shrink-0 overflow-hidden rounded'
-                : position === 'thumb'
-                ? 'relative h-6 w-6 shrink-0 overflow-hidden rounded'
-                : 'relative h-5 w-full shrink-0 overflow-hidden rounded';
+              const priorityLabel = item.priority === 'acil' ? 'Acil' : item.priority === 'onemli' ? 'Önemli' : 'Duyuru';
               return (
-                <div key={item.id} className={position === 'left' || position === 'thumb' ? 'flex min-h-0 flex-1 items-center gap-1 rounded border p-1' : 'flex min-h-0 flex-1 flex-col gap-0.5 rounded border p-1'} style={{ backgroundColor: p.surfaceElevated, borderColor: p.border }}>
+                <div key={item.id} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded border p-1" style={{ backgroundColor: p.surfaceElevated, borderColor: p.border }}>
                   {item.imageUrl && (
-                    <div className={imageClass} style={{ backgroundColor: p.bgSecondary }}>
+                    <div className="w-full aspect-[16/9] max-h-[55%] shrink-0 overflow-hidden rounded bg-black/20" style={{ backgroundColor: p.bgSecondary }}>
                       <img src={resolveAdminMediaUrl(item.imageUrl)} alt="" className="h-full w-full" style={{ objectFit: transform?.fit === 'contain' ? 'contain' : 'cover', objectPosition: String(transform?.posX ?? 50) + '% ' + String(transform?.posY ?? 50) + '%', transform: (transform?.zoom && transform.zoom !== 1) || transform?.rotate ? 'scale(' + String(transform?.zoom ?? 1) + ') rotate(' + String(transform?.rotate ?? 0) + 'deg)' : undefined }} />
                     </div>
                   )}
-                  <div className="min-w-0 flex-1 overflow-hidden">
+                  <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-0.5 overflow-hidden pt-1">
                     <div className="flex min-w-0 items-center justify-between gap-1">
-                      <span className="truncate text-[7px] font-semibold" style={{ color: widgetAccent }}>{item.category || 'Duyuru'}</span>
+                      <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+                        <span className="shrink-0 rounded px-1 py-0.5 text-[6px] font-bold uppercase" style={{ color: widgetAccent, backgroundColor: p.accentSoft }}>{priorityLabel}</span>
+                        {item.category?.trim() && <span className="min-w-0 flex-1 truncate text-[7px]" style={{ color: p.textMuted }}>{item.category}</span>}
+                      </div>
                       {item.date && <span className="shrink-0 whitespace-nowrap text-[7px] tabular-nums" style={{ color: p.textMuted }}>{formatShortTurkishDate(item.date)}</span>}
                     </div>
                     {item.title?.trim() && <div className="line-clamp-2 break-words text-[8px] font-semibold leading-tight" style={{ color: p.textPrimary }}>{item.title}</div>}

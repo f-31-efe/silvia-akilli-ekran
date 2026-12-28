@@ -34,6 +34,7 @@ import { DormDutyWidget } from '../widgets/DormDutyWidget';
 import { SpecialDayWidget } from '../widgets/SpecialDayWidget';
 import { CustomPanelWidget } from '../widgets/CustomPanelWidget';
 import { resolveMediaUrl } from '../lib/storage';
+import { CachedImage } from './CachedImage';
 import type { SpecialDayConfig } from '@silvia/shared';
 
 const WIDGET_ICONS: Record<WidgetType, ReactNode> = {
@@ -269,7 +270,7 @@ function WidgetCardView({
         style={{ padding: isMedia ? `${Math.max(6, Math.round((widget.settings?.paddingPx ?? paddingPx) * 0.5))}px` : `${widget.settings?.paddingPx ?? paddingPx}px`, zoom: widgetScale }}
       >
         {widget.settings?.panelImageUrl && (
-          <img
+          <CachedImage
             src={resolveMediaUrl(widget.settings.panelImageUrl, serverUrl)}
             alt=""
             className="pointer-events-none absolute inset-0 h-full w-full"

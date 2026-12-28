@@ -1,6 +1,6 @@
 {
   "name": "silvia-akilli-ekran",
-  "version": "1.0.21",
+  "version": "1.0.22",
   "private": true,
   "description": "Dörtyol Fen Lisesi için Sılvıa Studıo tarafından geliştirilen yerel ağ tabanlı akıllı tahta bilgi ekranı sistemi",
   "workspaces": [

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Bell, Pin } from 'lucide-react';
 import { formatShortTurkishDate, type AnnouncementItem, type ThemePalette, type WidgetConfig } from '@silvia/shared';
 import { resolveMediaUrl } from '../lib/storage';
+import { CachedImage } from '../components/CachedImage';
 
 interface Props {
   items: AnnouncementItem[];
@@ -62,22 +63,12 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
         {visible.map((item) => {
           const badge = badgeColors(item.priority);
           const imgSrc = item.imageUrl ? resolveMediaUrl(item.imageUrl, serverUrl) : '';
-          const position = item.imagePosition ?? 'top';
           const transform = item.imageTransform;
-          const imageClass = position === 'left'
-            ? 'relative h-20 w-24 shrink-0 overflow-hidden rounded-md'
-            : position === 'thumb'
-            ? 'relative h-12 w-12 shrink-0 overflow-hidden rounded-md'
-            : 'relative h-24 w-full shrink-0 overflow-hidden rounded-md';
 
           return (
             <article
               key={item.id}
-              className={`silvia-active-slide relative flex min-h-0 flex-1 overflow-hidden rounded-lg border p-2.5 ${
-                position === 'left' || position === 'thumb'
-                  ? 'flex-row items-center gap-3'
-                  : 'flex-col gap-2'
-              }`}
+              className="silvia-active-slide flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border p-2.5"
               style={{
                 backgroundColor: palette.surfaceElevated,
                 borderColor: item.priority === 'acil' ? palette.badgeUrgentText + '44' : palette.border,
@@ -86,8 +77,8 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
               }}
             >
               {imgSrc && (
-                <div className={imageClass} style={{ backgroundColor: palette.bgSecondary }}>
-                  <img
+                <div className="w-full aspect-[16/9] max-h-[55%] shrink-0 overflow-hidden rounded-lg bg-black/20">
+                  <CachedImage
                     src={imgSrc}
                     alt={item.title || ''}
                     className="h-full w-full"
@@ -102,9 +93,9 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
                   />
                 </div>
               )}
-              <div className="relative z-10 min-w-0 flex-1 overflow-hidden">
-                <div className="mb-1 flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+              <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-1 overflow-hidden pt-2">
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
                     <span
                       className="shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
                       style={{ backgroundColor: badge.bg, color: badge.color }}
@@ -112,7 +103,7 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
                       {PRIORITY_LABEL[item.priority]}
                     </span>
                     {item.category?.trim() && (
-                      <span className="max-w-full truncate text-[11px] font-medium" style={{ color: palette.textMuted }}>
+                      <span className="min-w-0 flex-1 truncate text-[11px] font-medium" style={{ color: palette.textMuted }}>
                         {item.category}
                       </span>
                     )}
@@ -126,7 +117,7 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
                 </div>
                 {item.title?.trim() && (
                   <h3
-                    className="min-w-0 line-clamp-3 break-words font-heading font-semibold leading-snug tracking-tight"
+                    className="min-w-0 line-clamp-2 break-words font-heading font-semibold leading-tight tracking-tight"
                     style={{ color: palette.textPrimary, fontSize: 'calc(0.98rem * var(--font-scale))' }}
                   >
                     {item.title}
@@ -134,7 +125,7 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
                 )}
                 {item.body?.trim() && (
                   <p
-                    className="mt-1 min-w-0 line-clamp-4 break-words leading-relaxed"
+                    className="min-w-0 line-clamp-3 break-words leading-relaxed"
                     style={{ color: palette.textSecondary, fontSize: 'calc(0.84rem * var(--font-scale))' }}
                   >
                     {item.body}

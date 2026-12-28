@@ -8,6 +8,7 @@ import {
   type ThemePalette,
 } from '@silvia/shared';
 import { resolveMediaUrl } from '../lib/storage';
+import { CachedImage } from '../components/CachedImage';
 
 interface Props {
   config?: SpecialDayConfig;
@@ -70,7 +71,7 @@ export function SpecialDayWidget({ config, now, serverUrl, palette, accent }: Pr
         <span>{active ? 'Bugünün Özel Günü' : upcoming?.daysLeft === 0 ? 'Bugün' : `${upcoming?.daysLeft} gün kaldı`}</span>
       </div>
       {day.imageUrl && (
-        <img
+        <CachedImage
           src={resolveMediaUrl(day.imageUrl, serverUrl)}
           alt={day.title}
           className="max-h-24 w-auto rounded-lg object-contain"

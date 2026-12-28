@@ -4,6 +4,7 @@ import { Wifi, WifiOff, RefreshCw, Settings2, MonitorPlay } from 'lucide-react';
 import { DEVELOPER_BRAND_NAME } from '@silvia/shared';
 import type { BrandingConfig } from '@silvia/shared';
 import { resolveMediaUrl } from '../lib/storage';
+import { CachedImage } from './CachedImage';
 
 interface Props {
   branding: BrandingConfig;
@@ -51,7 +52,7 @@ export function PairingScreen({
       {/* Üst başlık */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <img src={schoolLogo} alt={branding.schoolName} className="h-14 w-14 rounded-full object-cover bg-white ring-1 ring-white/20" />
+          <CachedImage src={schoolLogo} alt={branding.schoolName} className="h-14 w-14 rounded-full object-cover bg-white ring-1 ring-white/20" />
           <div>
             <h1 className="font-heading text-2xl font-bold tracking-tight text-white">
               {branding.schoolName}
@@ -181,7 +182,7 @@ export function PairingScreen({
       {/* Alt bilgi */}
       <div className="flex items-center justify-between text-xs text-slate-400">
         <div className="flex items-center gap-2.5">
-          <img src={devLogo} alt={DEVELOPER_BRAND_NAME} className="h-5 w-auto object-contain" />
+          <CachedImage src={devLogo} alt={DEVELOPER_BRAND_NAME} className="h-5 w-auto object-contain" />
           <span>{branding.developerTagline} · Yerel ağ öncelikli çevrimdışı destekli mimari</span>
         </div>
         <span>İpucu: Ayarlar menüsü için Ctrl+Shift+A veya F2 tuşuna basabilirsiniz</span>

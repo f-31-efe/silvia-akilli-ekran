@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DEVELOPER_BRAND_NAME } from '@silvia/shared';
 import type { BrandingConfig } from '@silvia/shared';
 import { resolveMediaUrl } from '../lib/storage';
+import { CachedImage } from './CachedImage';
 
 interface Props {
   branding: BrandingConfig;
@@ -45,7 +46,7 @@ export function SplashScreen({ branding, serverUrl, durationMs, onComplete }: Pr
 
       <div className="flex flex-col items-center gap-6 px-6 text-center">
         <div className="splash-logo-anim flex items-center justify-center">
-          <img
+          <CachedImage
             src={devLogo}
             alt={DEVELOPER_BRAND_NAME}
             className="splash-brand-image h-auto w-72 object-contain sm:w-96"
@@ -62,7 +63,7 @@ export function SplashScreen({ branding, serverUrl, durationMs, onComplete }: Pr
             {branding.developerTagline?.replaceAll('İ', 'I').replaceAll('ı', 'I').toLocaleUpperCase('en-US') || 'CREATED BY SILVIA STUDIO'}
           </span>
           <div className="flex items-center gap-2.5 text-sm" style={{ color: 'rgba(255,255,255,0.72)' }}>
-            <img
+            <CachedImage
               src={schoolLogo}
               alt={branding.schoolName}
               className="h-6 w-6 rounded-full object-cover ring-1 ring-white/25 bg-white"

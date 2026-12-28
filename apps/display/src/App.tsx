@@ -19,6 +19,7 @@ import {
 import {activeSpecialDay,hasWidgetContent} from '@silvia/shared';
 import {SpecialDayScreen} from './components/SpecialDayScreen';
 import { resolveAppearanceStyle } from './lib/themeVars';
+import { warmSnapshotMedia } from './lib/mediaCache';
 import { SplashScreen } from './components/SplashScreen';
 import { PairingScreen } from './components/PairingScreen';
 import { HeaderBar } from './components/HeaderBar';
@@ -49,6 +50,15 @@ export default function App() {
   const [searchingServer, setSearchingServer] = useState(false);
   const [lastDiscoveryStatus, setLastDiscoveryStatus] = useState<string>('');
   const cornerClicksRef = useRef<{ count: number; lastTs: number }>({ count: 0, lastTs: 0 });
+
+  useEffect(() => {
+    const warmActiveMedia = () => {
+      if (navigator.onLine) void warmSnapshotMedia(snapshot, serverUrl);
+    };
+    warmActiveMedia();
+    window.addEventListener('online', warmActiveMedia);
+    return () => window.removeEventListener('online', warmActiveMedia);
+  }, [snapshot, serverUrl]);
 
   const socketRef = useRef<Socket | null>(null);
   const snapshotVersionRef = useRef<number>(snapshot.version);

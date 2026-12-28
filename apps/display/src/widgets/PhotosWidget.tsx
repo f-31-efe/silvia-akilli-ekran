@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 import type { PhotoSlideItem, ThemePalette, WidgetConfig } from '@silvia/shared';
 import { resolveMediaUrl } from '../lib/storage';
+import { CachedImage } from '../components/CachedImage';
 
 interface Props {
   photos: PhotoSlideItem[];
@@ -68,7 +69,7 @@ export function PhotosWidget({ photos, widget, serverUrl, palette, accent, kenBu
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-lg" style={{ backgroundColor: palette.bgSecondary }}>
-      <img
+      <CachedImage
         key={current.id}
         src={src}
         alt={title || ''}

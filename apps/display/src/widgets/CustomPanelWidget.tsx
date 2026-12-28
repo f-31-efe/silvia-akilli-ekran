@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CalendarDays, Layers } from 'lucide-react';
 import type { CustomBlock, ThemePalette } from '@silvia/shared';
 import { resolveMediaUrl } from '../lib/storage';
+import { CachedImage } from '../components/CachedImage';
 
 interface Props {
   blocks: CustomBlock[];
@@ -26,7 +27,7 @@ function MiniSlider({ images, serverUrl }: { images: string[]; serverUrl: string
   const src = resolveMediaUrl(images[idx % images.length], serverUrl);
   return (
     <div className="relative overflow-hidden rounded-lg bg-slate-900/10">
-      <img src={src} alt="" className="max-h-40 w-full object-cover" loading="lazy" />
+      <CachedImage src={src} alt="" className="max-h-40 w-full object-cover" loading="lazy" />
       {images.length > 1 && (
         <div className="absolute bottom-1.5 right-2 flex gap-1">
           {images.map((_, i) => (

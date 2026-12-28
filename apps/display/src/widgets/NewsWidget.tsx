@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Newspaper } from 'lucide-react';
 import { formatShortTurkishDate, type NewsItem, type ThemePalette, type WidgetConfig } from '@silvia/shared';
 import { resolveMediaUrl } from '../lib/storage';
+import { CachedImage } from '../components/CachedImage';
 
 interface Props {
   news: NewsItem[];
@@ -43,7 +44,7 @@ export function NewsWidget({ news, widget, serverUrl, palette, accent }: Props) 
     <div key={current.id} className="silvia-fade-in flex h-full flex-col gap-2.5 overflow-hidden">
       {imgSrc && (
         <div className="relative h-[48%] min-h-[90px] w-full overflow-hidden rounded-lg" style={{ backgroundColor: palette.bgSecondary }}>
-          <img src={imgSrc} alt={current.title} className="h-full w-full object-cover" />
+          <CachedImage src={imgSrc} alt={current.title} className="h-full w-full object-cover" />
           {current.category?.trim() && <span
             className="absolute left-2.5 top-2.5 rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
             style={{ backgroundColor: accent, color: palette.accentText }}
