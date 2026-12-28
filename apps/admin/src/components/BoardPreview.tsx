@@ -20,6 +20,8 @@ import {
   getFontCssFamily,
   getThemeDefinition,
   getTurkishDayOfWeek,
+  resolveVisualEffects,
+  visualSurfaceTokens,
   type BoardSnapshot,
   type WidgetConfig,
   type WidgetType,
@@ -60,6 +62,8 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
   );
   const p = theme.palette;
   const accent = snapshot.appearance.accentOverride?.trim() || p.accent;
+  const visualEffects = resolveVisualEffects(snapshot.appearance);
+  const surfaceTokens = visualSurfaceTokens(snapshot.appearance, accent, p.isDark, p.secondaryAccent);
   const headingFont = getFontCssFamily(snapshot.appearance.headingFont);
   const bodyFont = getFontCssFamily(snapshot.appearance.bodyFont);
   const bell = useMemo(() => computeBellStatus(snapshot.content.bellSchedule), [snapshot.content.bellSchedule]);
@@ -223,23 +227,40 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
 
   return (
     <div
-      className="relative aspect-video w-full overflow-hidden rounded-xl border border-slate-200 shadow-sm"
-      style={{ backgroundColor: p.bg, fontFamily: bodyFont,
+      className="silvia-board-root relative aspect-video w-full overflow-hidden rounded-xl border border-slate-200 shadow-sm"
+      style={{ ...(surfaceTokens as CSSProperties), backgroundColor: p.bg, fontFamily: bodyFont,
         backgroundImage: snapshot.appearance.backgroundStyle === 'school-photo' && snapshot.appearance.backgroundImageUrl
           ? 'linear-gradient(#0005,#0005), url(' + JSON.stringify(resolveAdminMediaUrl(snapshot.appearance.backgroundImageUrl)) + ')'
           : snapshot.appearance.backgroundStyle === 'tinted-frame' ? 'linear-gradient(150deg,' + p.bg + ',' + p.bgSecondary + ')' : undefined,
         backgroundSize: 'cover', backgroundPosition: 'center' }}
+      data-visual-quality={visualEffects.quality}
+      data-grain={visualEffects.grain ? 'on' : 'off'}
+      data-ambient-glow={visualEffects.ambientGlow ? 'on' : 'off'}
+      data-volumetric-light={visualEffects.volumetricLight ? 'on' : 'off'}
+      data-reflections={visualEffects.reflections ? 'on' : 'off'}
+      data-color-grading={visualEffects.colorGrading ? 'on' : 'off'}
+      data-material={snapshot.appearance.material ?? (snapshot.appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined')}
+      data-glass={visualEffects.quality !== 'clean' && (snapshot.appearance.material ?? (snapshot.appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined')) === 'glass' && !snapshot.appearance.reducedTransparency ? 'on' : 'off'}
+      data-blur={visualEffects.quality !== 'clean' && !snapshot.appearance.reducedTransparency && (snapshot.appearance.blurPx ?? 0) > 0 ? 'on' : 'off'}
+      data-reduced-motion={snapshot.appearance.reducedMotion ? 'on' : 'off'}
     >
-      <div className="flex h-full w-full flex-col">
+      <div className="silvia-surface-layer" aria-hidden="true">
+        <span className="silvia-surface-layer__grain" />
+        <span className="silvia-surface-layer__glow" />
+        <span className="silvia-surface-layer__beam silvia-surface-layer__beam--one" />
+        <span className="silvia-surface-layer__beam silvia-surface-layer__beam--two" />
+        <span className="silvia-surface-layer__vignette" />
+      </div>
+      <div className="relative z-[1] flex h-full w-full flex-col">
         {/* Üst çubuk */}
         {snapshot.layout.header.visible && (
           <div
             className="flex shrink-0 items-center justify-between px-3"
             style={{
               height: compact ? '10%' : '11%',
-              backgroundColor: snapshot.appearance.material === 'glass' && !snapshot.appearance.reducedTransparency
+              backgroundColor: visualEffects.quality !== 'clean' && (snapshot.appearance.material ?? (snapshot.appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined')) === 'glass' && !snapshot.appearance.reducedTransparency
                 ? 'color-mix(in srgb,' + p.headerBg + ' 82%, transparent)' : p.headerBg,
-              backdropFilter: snapshot.appearance.material === 'glass' && !snapshot.appearance.reducedTransparency ? 'blur(12px)' : undefined,
+              backdropFilter: visualEffects.quality !== 'clean' && (snapshot.appearance.material ?? (snapshot.appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined')) === 'glass' && !snapshot.appearance.reducedTransparency ? 'blur(var(--silvia-surface-blur, 4px)) saturate(var(--silvia-surface-saturation, 1.035))' : undefined,
               color: p.headerText,
               borderBottom: `2px solid ${snapshot.appearance.accentOverride || p.headerBorder}`,
             }}
@@ -284,7 +305,8 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
               <div
                 key={w.id}
                 onClick={onSelectWidget ? () => onSelectWidget(w.id) : undefined}
-                className={`flex min-h-0 flex-col overflow-hidden border transition ${
+                data-widget-type={w.type}
+                className={`silvia-widget-surface flex min-h-0 flex-col overflow-hidden border transition ${
                   onSelectWidget ? 'cursor-pointer' : ''
                 }`}
                 style={{

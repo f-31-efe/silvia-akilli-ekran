@@ -213,7 +213,8 @@ function WidgetCardView({
 
   return (
     <section
-      className="silvia-fade-in relative flex min-h-0 flex-col overflow-hidden border"
+      className="silvia-widget-surface silvia-fade-in relative flex min-h-0 flex-col overflow-hidden border"
+      data-widget-type={widget.type}
       style={{
         gridColumn: `${widget.x + 1} / span ${widget.w}`,
         gridRow: `${widget.y + 1} / span ${widget.h}`,
@@ -224,7 +225,7 @@ function WidgetCardView({
         margin: `${(widget.settings?.gapPx ?? gapPx) / 2}px`,
         '--font-scale': String(widgetScale),
         borderRadius: `${radiusPx}px`,
-        boxShadow: 'var(--silvia-shadow)',
+        boxShadow: 'var(--silvia-contact-shadow), var(--silvia-ambient-shadow), var(--silvia-shadow)',
       } as CSSProperties}
     >
       {/* Kart başlığı */}

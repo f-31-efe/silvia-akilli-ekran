@@ -73,7 +73,7 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
           return (
             <article
               key={item.id}
-              className={`relative flex min-h-0 flex-1 overflow-hidden rounded-lg border p-2.5 ${
+              className={`silvia-active-slide relative flex min-h-0 flex-1 overflow-hidden rounded-lg border p-2.5 ${
                 position === 'left' || position === 'thumb'
                   ? 'flex-row items-center gap-3'
                   : 'flex-col gap-2'

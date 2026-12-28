@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import {
   createDefaultSnapshot,
+  resolveVisualEffects,
   type BoardSnapshot,
   type PendingPairing,
   type ToastCommandPayload,
@@ -365,6 +366,8 @@ export default function App() {
     [snapshot.appearance, serverUrl]
   );
 
+  const visualEffects = resolveVisualEffects(snapshot.appearance);
+
   const visibleWidgets = useMemo(
     () =>
       snapshot.layout.widgets
@@ -407,14 +410,27 @@ export default function App() {
         />
       ) : (
         <div
-          className={`relative flex h-full w-full flex-col overflow-hidden ${resolved.patternClass}`}
+          className={`silvia-board-root relative flex h-full w-full flex-col overflow-hidden ${resolved.patternClass}`}
           style={resolved.style}
-            data-glass={((snapshot.appearance.material ?? (snapshot.appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined')) === 'glass' && !snapshot.appearance.reducedTransparency) ? 'on' : 'off'}
-            data-floating={snapshot.appearance.floatingBars ? 'on' : 'off'}
-            data-blur={(!snapshot.appearance.reducedTransparency && (snapshot.appearance.blurPx??0)>0) ? 'on' : 'off'}
-            data-reduced-motion={snapshot.appearance.reducedMotion ? 'on' : 'off'}
-            data-material={snapshot.appearance.material ?? (snapshot.appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined')}
+          data-visual-quality={visualEffects.quality}
+          data-grain={visualEffects.grain ? 'on' : 'off'}
+          data-ambient-glow={visualEffects.ambientGlow ? 'on' : 'off'}
+          data-volumetric-light={visualEffects.volumetricLight ? 'on' : 'off'}
+          data-reflections={visualEffects.reflections ? 'on' : 'off'}
+          data-color-grading={visualEffects.colorGrading ? 'on' : 'off'}
+          data-glass={visualEffects.quality !== 'clean' && (snapshot.appearance.material ?? (snapshot.appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined')) === 'glass' && !snapshot.appearance.reducedTransparency ? 'on' : 'off'}
+          data-floating={snapshot.appearance.floatingBars ? 'on' : 'off'}
+          data-blur={visualEffects.quality !== 'clean' && !snapshot.appearance.reducedTransparency && (snapshot.appearance.blurPx ?? 0) > 0 ? 'on' : 'off'}
+          data-reduced-motion={snapshot.appearance.reducedMotion ? 'on' : 'off'}
+          data-material={snapshot.appearance.material ?? (snapshot.appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined')}
         >
+          <div className="silvia-surface-layer" aria-hidden="true">
+            <span className="silvia-surface-layer__grain" />
+            <span className="silvia-surface-layer__glow" />
+            <span className="silvia-surface-layer__beam silvia-surface-layer__beam--one" />
+            <span className="silvia-surface-layer__beam silvia-surface-layer__beam--two" />
+            <span className="silvia-surface-layer__vignette" />
+          </div>
           <HeaderBar
             branding={snapshot.branding}
             header={snapshot.layout.header}

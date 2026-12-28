@@ -2,6 +2,7 @@ import {
   getFontCssFamily,
   getThemeDefinition,
   hexToRgba,
+  visualSurfaceTokens,
   type AppearanceConfig,
   type ThemeDefinition,
 } from '@silvia/shared';
@@ -46,6 +47,8 @@ export function resolveAppearanceStyle(appearance: AppearanceConfig, serverUrl =
     return medium ? '0 10px 26px rgba(15,23,42,0.12)' : '0 1px 3px rgba(15,23,42,0.06)';
   }
 
+  const surfaceTokens = visualSurfaceTokens(appearance, accent, p.isDark, p.secondaryAccent);
+
   const style: CSSProperties = {
     '--font-heading': getFontCssFamily(appearance.headingFont),
     '--font-body': getFontCssFamily(appearance.bodyFont),
@@ -74,8 +77,9 @@ export function resolveAppearanceStyle(appearance: AppearanceConfig, serverUrl =
     '--silvia-gap': `${appearance.gapPx}px`,
     '--silvia-pad': `${appearance.cardPaddingPx}px`,
     '--silvia-pattern-color': patternColor,
-    '--silvia-blur': `${Math.max(0,Math.min(24,appearance.blurPx??0))}px`,
+    '--silvia-blur': surfaceTokens['--silvia-surface-blur'],
     '--silvia-material': appearance.material ?? (appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined'),
+    ...surfaceTokens,
     backgroundImage:
       appearance.backgroundStyle === 'custom-gradient' && appearance.customGradient
         ? appearance.customGradient

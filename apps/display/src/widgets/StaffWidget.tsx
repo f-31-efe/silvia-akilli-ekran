@@ -79,7 +79,7 @@ export function StaffWidget({ staff, widget, serverUrl, palette, accent }: Props
             <article
               key={member.id}
               className={isSlide
-                ? 'flex h-full min-h-0 min-w-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border p-2 text-center'
+                ? 'silvia-active-slide flex h-full min-h-0 min-w-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border p-2 text-center'
                 : 'flex min-w-0 items-center gap-2.5 overflow-hidden rounded-lg border px-2.5 py-2'}
               style={{ backgroundColor: palette.surfaceElevated, borderColor: palette.border }}
             >

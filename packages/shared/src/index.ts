@@ -13,3 +13,4 @@ export * from './empty-content.js';
 export * from './flexible-date.js';
 
 export * from './legal.js';
+export * from './visual-effects.js';

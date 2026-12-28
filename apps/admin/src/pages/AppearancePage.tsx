@@ -3,6 +3,7 @@ import { Check, Upload } from 'lucide-react';
 import {
   FONT_OPTIONS,
   THEME_LIST,
+  resolveVisualEffects,
   type AppearanceConfig,
   type BackgroundStyle,
   type BoardSnapshot,
@@ -44,6 +45,8 @@ export function AppearancePage({
     if(window.confirm('Taslak içeriklerin tamamı ve kayan yazılar silinsin mi? Yayın ve geçmiş korunur.')) await onClearContent();
   };
   const { appearance, branding } = snapshot;
+  const visualQuality = appearance.visualQuality ?? 'balanced';
+  const visualEffects = resolveVisualEffects(appearance);
   const [presetName, setPresetName] = useState('');
   const [uploading, setUploading] = useState<'school' | 'dev' | null>(null);
 
@@ -159,6 +162,31 @@ export function AppearancePage({
               })}
             </div>
           </div>
+
+          <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">Yüzey ve Işık Kalitesi</h3>
+              <p className="mt-1 text-xs text-slate-500">GPU dostu yüzey ve ışık katmanları. Seçim canlı önizlemeye ve yayın taslağına anında yansır.</p>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {([['clean', 'Sade', 'En düşük GPU yükü'], ['balanced', 'Dengeli', 'Hafif yüzey ve ortam ışığı'], ['cinematic', 'Sinematik', 'Daha belirgin ışık ve yüzey']] as const).map(([mode, label, description]) => (
+                <button key={mode} type="button" onClick={() => void onUpdateAppearance({ visualQuality: mode })}
+                  aria-pressed={visualQuality === mode}
+                  className={`rounded-xl border p-3 text-left transition ${visualQuality === mode ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-500/15' : 'border-slate-200 hover:border-slate-300'}`}>
+                  <span className="block text-sm font-semibold text-slate-900">{label}</span>
+                  <span className="mt-1 block text-[11px] text-slate-500">{description}</span>
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className="flex items-center gap-2 rounded-lg border border-slate-100 p-2.5 text-xs text-slate-700"><input type="checkbox" disabled={visualQuality === 'clean'} checked={visualEffects.grain} onChange={e => void onUpdateAppearance({ enableGrain: e.target.checked })}/> Mikro yüzey dokusu</label>
+              <label className="flex items-center gap-2 rounded-lg border border-slate-100 p-2.5 text-xs text-slate-700"><input type="checkbox" disabled={visualQuality === 'clean'} checked={visualEffects.ambientGlow} onChange={e => void onUpdateAppearance({ enableAmbientGlow: e.target.checked })}/> Vurgu renginden ortam ışığı</label>
+              <label className="flex items-center gap-2 rounded-lg border border-slate-100 p-2.5 text-xs text-slate-700"><input type="checkbox" disabled={visualQuality === 'clean'} checked={visualEffects.volumetricLight} onChange={e => void onUpdateAppearance({ enableVolumetricLight: e.target.checked })}/> Hacimsel ışık huzmesi</label>
+              <label className="flex items-center gap-2 rounded-lg border border-slate-100 p-2.5 text-xs text-slate-700"><input type="checkbox" disabled={visualQuality === 'clean'} checked={visualEffects.reflections} onChange={e => void onUpdateAppearance({ enableReflections: e.target.checked })}/> Kart yüzeyi parlaması</label>
+              <label className="flex items-center gap-2 rounded-lg border border-slate-100 p-2.5 text-xs text-slate-700 sm:col-span-2"><input type="checkbox" disabled={visualQuality === 'clean'} checked={visualEffects.colorGrading} onChange={e => void onUpdateAppearance({ enableColorGrading: e.target.checked })}/> Tema renk tonlaması ve kenar vinyeti</label>
+            </div>
+            {visualQuality === 'clean' && <p className="text-[11px] text-slate-500">Sade modda GPU yükünü azaltmak için bulanıklık ve ışık katmanları kapalıdır.</p>}
+          </section>
 
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
             <h3 className="text-sm font-semibold text-slate-900">Yüzey ve performans</h3>

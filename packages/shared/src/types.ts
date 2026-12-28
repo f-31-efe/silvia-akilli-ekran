@@ -335,7 +335,15 @@ export interface SpecialDayConfig {
 export interface LayoutPreset {
   id: string; name: string; layout: LayoutConfig; appearance: Omit<AppearanceConfig, 'presets'>;
 }
+export type VisualQuality = 'clean' | 'balanced' | 'cinematic';
+
 export interface AppearanceConfig {
+  visualQuality?: VisualQuality;
+  enableGrain?: boolean;
+  enableAmbientGlow?: boolean;
+  enableVolumetricLight?: boolean;
+  enableReflections?: boolean;
+  enableColorGrading?: boolean;
   hideEmptyWidgets?: boolean;
   showOfflineIndicator?: boolean;
   contentScale?: number;
