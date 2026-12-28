@@ -25,10 +25,31 @@ export function getTurkishDayOfWeek(date: Date = new Date()): DayOfWeek {
   return JS_DAY_TO_TR[date.getDay()];
 }
 
+function parseClockSeconds(value: string): number | null {
+  const match = String(value ?? '').trim().match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const seconds = Number(match[3] ?? 0);
+  if (hours > 23 || minutes > 59 || seconds > 59) return null;
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
 export function timeToSeconds(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map((n) => parseInt(n, 10));
-  if (Number.isNaN(h) || Number.isNaN(m)) return 0;
-  return h * 3600 + m * 60;
+  return parseClockSeconds(hhmm) ?? 0;
+}
+
+export function formatBellTime(value: string): string {
+  const seconds = parseClockSeconds(value);
+  if (seconds == null) return '--:--';
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return String(hours).padStart(2, '0') + ':' + String(minutes).padStart(2, '0');
+}
+
+export function formatBellRange(period?: Pick<BellPeriod, 'start' | 'end'>): string {
+  if (!period) return '';
+  return formatBellTime(period.start) + ' – ' + formatBellTime(period.end);
 }
 
 export function formatCountdown(seconds: number): string {
@@ -37,7 +58,7 @@ export function formatCountdown(seconds: number): string {
   const m = Math.floor((clamped % 3600) / 60);
   const s = clamped % 60;
   const pad = (v: number) => String(v).padStart(2, '0');
-  return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  return h > 0 ? pad(h) + ':' + pad(m) + ':' + pad(s) : pad(m) + ':' + pad(s);
 }
 
 export function computeBellStatus(
@@ -46,106 +67,123 @@ export function computeBellStatus(
 ): ActiveBellStatus {
   const dayOfWeek = getTurkishDayOfWeek(now);
   const isWeekend = dayOfWeek === 'cumartesi' || dayOfWeek === 'pazar';
+  const sorted = bellSchedule
+    .map((period) => ({
+      period,
+      startSeconds: parseClockSeconds(period.start),
+      endSeconds: parseClockSeconds(period.end),
+    }))
+    .filter((item) => item.startSeconds != null && item.endSeconds != null && item.endSeconds > item.startSeconds)
+    .sort((a, b) => (a.startSeconds ?? 0) - (b.startSeconds ?? 0));
+
+  const firstLesson = sorted.find((item) => !item.period.isBreak);
+  const firstStart = firstLesson?.period.start ?? sorted[0]?.period.start ?? '08:20';
 
   if (isWeekend) {
-    const firstStart = [...bellSchedule].sort(
-      (a, b) => timeToSeconds(a.start) - timeToSeconds(b.start)
-    )[0]?.start ?? '08:20';
     return {
       state: 'weekend',
       label: 'Hafta Sonu',
-      subLabel: `Pazartesi · ${firstStart}`,
+      subLabel: 'Pazartesi · ' + formatBellTime(firstStart),
       remainingSeconds: 0,
-      remainingFormatted: `Pzt ${firstStart}`,
+      remainingFormatted: 'Pzt ' + formatBellTime(firstStart),
       dayOfWeek,
     };
   }
 
-  const sorted = [...bellSchedule].sort(
-    (a, b) => timeToSeconds(a.start) - timeToSeconds(b.start)
-  );
-  if (sorted.length === 0) {
+  if (sorted.length === 0 || !firstLesson) {
     return {
       state: 'after-school',
-      label: 'Program Yok',
-      subLabel: 'Zil saati tanımlı değil',
+      label: 'Ders Dışı',
+      subLabel: sorted.length === 0 ? 'Zil çizelgesi tanımlı değil' : 'İyi dinlenmeler',
       remainingSeconds: 0,
       remainingFormatted: '--:--',
       dayOfWeek,
     };
   }
 
-  const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-  const firstStart = timeToSeconds(sorted[0].start);
-  const lastEnd = timeToSeconds(sorted[sorted.length - 1].end);
+  const nowSeconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+  const firstStartSeconds = firstLesson.startSeconds ?? 0;
+  const lastEndSeconds = Math.max(...sorted.map((item) => item.endSeconds ?? 0));
 
-  if (nowSec < firstStart) {
-    const rem = firstStart - nowSec;
+  if (nowSeconds < firstStartSeconds) {
+    const remaining = firstStartSeconds - nowSeconds;
     return {
       state: 'before-school',
       label: 'İlk Derse Kalan',
-      subLabel: `${sorted[0].label} · ${sorted[0].start}`,
-      nextPeriod: sorted[0].period,
-      remainingSeconds: rem,
-      remainingFormatted: formatCountdown(rem),
+      subLabel: formatBellRange(firstLesson.period),
+      nextPeriod: firstLesson.period.period,
+      remainingSeconds: remaining,
+      remainingFormatted: formatCountdown(remaining),
       dayOfWeek,
     };
   }
 
-  if (nowSec >= lastEnd) {
-    const nextDayLabel = dayOfWeek === 'cuma' ? 'Pazartesi' : 'Yarın';
-    const nextStart = sorted[0].start;
+  if (nowSeconds >= lastEndSeconds) {
     return {
       state: 'after-school',
-      label: 'Dersler Tamamlandı',
-      subLabel: `${nextDayLabel} ilk ders · ${nextStart}`,
+      label: 'Ders Dışı',
+      subLabel: 'İyi dinlenmeler',
       remainingSeconds: 0,
-      remainingFormatted: `${nextDayLabel} ${nextStart}`,
+      remainingFormatted: '--:--',
       dayOfWeek,
     };
   }
 
-  for (let i = 0; i < sorted.length; i++) {
-    const p = sorted[i];
-    const startSec = timeToSeconds(p.start);
-    const endSec = timeToSeconds(p.end);
+  for (let index = 0; index < sorted.length; index += 1) {
+    const item = sorted[index];
+    const start = item.startSeconds ?? 0;
+    const end = item.endSeconds ?? 0;
+    const nextLesson = sorted.slice(index + 1).find((candidate) => !candidate.period.isBreak);
 
-    if (nowSec >= startSec && nowSec < endSec) {
-      const rem = endSec - nowSec;
+    if (nowSeconds >= start && nowSeconds < end) {
+      const remaining = end - nowSeconds;
+      if (item.period.isBreak) {
+        return {
+          state: 'break',
+          label: item.period.label || 'Teneffüs',
+          subLabel: nextLesson
+            ? String(nextLesson.period.period) + '. Ders · ' + formatBellRange(nextLesson.period)
+            : 'Ders Dışı',
+          nextPeriod: nextLesson?.period.period,
+          remainingSeconds: remaining,
+          remainingFormatted: formatCountdown(remaining),
+          dayOfWeek,
+        };
+      }
       return {
-        state: p.isBreak ? 'break' : 'lesson',
-        label: p.isBreak ? p.label : `${p.period}. Ders`,
-        subLabel: p.isBreak ? 'Teneffüs / Ara bitimine' : `Ders bitimine · ${p.end}`,
-        currentPeriod: p.isBreak ? undefined : p.period,
-        nextPeriod: sorted[i + 1]?.period,
-        remainingSeconds: rem,
-        remainingFormatted: formatCountdown(rem),
+        state: 'lesson',
+        label: String(item.period.period) + '. Ders',
+        subLabel: formatBellRange(item.period),
+        currentPeriod: item.period.period,
+        nextPeriod: nextLesson?.period.period,
+        remainingSeconds: remaining,
+        remainingFormatted: formatCountdown(remaining),
         dayOfWeek,
       };
     }
 
-    const next = sorted[i + 1];
-    if (next) {
-      const nextStart = timeToSeconds(next.start);
-      if (nowSec >= endSec && nowSec < nextStart) {
-        const rem = nextStart - nowSec;
-        return {
-          state: 'break',
-          label: 'Teneffüs',
-          subLabel: `${next.label} · ${next.start}`,
-          nextPeriod: next.isBreak ? undefined : next.period,
-          remainingSeconds: rem,
-          remainingFormatted: formatCountdown(rem),
-          dayOfWeek,
-        };
-      }
+    const following = sorted[index + 1];
+    if (following && nowSeconds >= end && nowSeconds < (following.startSeconds ?? 0)) {
+      const upcoming = sorted.slice(index + 1).find((candidate) => !candidate.period.isBreak);
+      const remaining = (following.startSeconds ?? nowSeconds) - nowSeconds;
+      return {
+        state: 'break',
+        label: 'Teneffüs',
+        subLabel: upcoming
+          ? String(upcoming.period.period) + '. Ders · ' + formatBellRange(upcoming.period)
+          : 'Ders Dışı',
+        nextPeriod: upcoming?.period.period,
+        remainingSeconds: remaining,
+        remainingFormatted: formatCountdown(remaining),
+        dayOfWeek,
+      };
     }
   }
 
   return {
     state: 'after-school',
     label: 'Ders Dışı',
-    subLabel: '',
+    subLabel: 'İyi dinlenmeler',
     remainingSeconds: 0,
     remainingFormatted: '--:--',
     dayOfWeek,
@@ -184,7 +222,7 @@ export function getIsoDateString(date: Date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return y + '-' + m + '-' + d;
 }
 
 export function daysUntil(isoDate: string, now: Date = new Date()): number {

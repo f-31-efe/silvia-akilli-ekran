@@ -12,6 +12,17 @@ interface Props {
   kenBurns?: boolean;
 }
 
+function userEnteredTitle(title: string, imageUrl: string): string {
+  const value = title?.trim() ?? '';
+  if (!value) return '';
+  const sourceName = imageUrl.split(/[?#]/, 1)[0].split('/').pop() ?? '';
+  let decodedName = sourceName;
+  try { decodedName = decodeURIComponent(sourceName); } catch { /* keep encoded source name */ }
+  const sourceStem = decodedName.replace(/\.[^.]+$/, '');
+  if (value.toLocaleLowerCase('tr-TR') === sourceStem.toLocaleLowerCase('tr-TR')) return '';
+  if (/^k_\d{6,}_dsc_\d+$/i.test(value)) return '';
+  return value;
+}
 export function PhotosWidget({ photos, widget, serverUrl, palette, accent, kenBurns }: Props) {
   const activePhotos = useMemo(
     () => photos.filter((p) => p.active).sort((a, b) => a.order - b.order),
@@ -48,7 +59,8 @@ export function PhotosWidget({ photos, widget, serverUrl, palette, accent, kenBu
   const src = resolveMediaUrl(current.imageUrl, serverUrl);
   const tr = current.imageTransform;
   const effectiveFit = tr?.fit === 'contain' || (!tr?.fit && current.fit === 'contain') ? 'contain' : 'cover';
-  const hasCaption = Boolean(current.title?.trim() || current.caption?.trim());
+  const title = userEnteredTitle(current.title, current.imageUrl);
+  const hasCaption = Boolean(title || current.caption?.trim());
   const imgTransform =
     (tr?.zoom && tr.zoom !== 1) || tr?.rotate
       ? `scale(${tr?.zoom ?? 1}) rotate(${tr?.rotate ?? 0}deg)`
@@ -59,7 +71,7 @@ export function PhotosWidget({ photos, widget, serverUrl, palette, accent, kenBu
       <img
         key={current.id}
         src={src}
-        alt={current.title || ''}
+        alt={title || ''}
         className={
           transition === 'none'
             ? `h-full w-full ${kenBurns && !imgTransform ? 'silvia-ken-burns' : ''}`
@@ -83,9 +95,9 @@ export function PhotosWidget({ photos, widget, serverUrl, palette, accent, kenBu
         >
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
-              {current.title && (
+              {title && (
                 <h3 className="font-heading truncate text-sm font-semibold text-white">
-                  {current.title}
+                  {title}
                 </h3>
               )}
               {current.caption && (

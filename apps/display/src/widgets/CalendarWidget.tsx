@@ -79,7 +79,7 @@ export function CalendarWidget({ events, widget, now, palette, accent }: Props) 
                   </span>
                 )}
               </div>
-              {ev.title?.trim() && <div className="truncate font-semibold leading-tight mt-0.5" style={{ color: palette.textPrimary, fontSize: 'calc(0.9rem * var(--font-scale))' }}>{ev.title}</div>}
+              {ev.title?.trim() && <div className="min-w-0 line-clamp-1 truncate font-semibold leading-tight mt-0.5" style={{ color: palette.textPrimary, fontSize: 'calc(0.9rem * var(--font-scale))' }} title={ev.title}>{ev.title}</div>}
             </div>
           </div>
         );

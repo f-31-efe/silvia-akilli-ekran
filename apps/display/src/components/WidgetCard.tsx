@@ -81,6 +81,8 @@ function WidgetCardView({
   kenBurns,
 }: Props) {
   const isMedia = widget.type === 'photos' || widget.type === 'videos';
+  const hasContent = hasWidgetContent(widget.type, content) &&
+    (widget.type !== 'custom-panel' || widget.settings?.customBlocks?.some((block) => block.visible));
   const widgetAccent = widget.settings?.accentOverride || accent;
   const widgetScale = scale * (widget.settings?.fontScale ?? 1);
   const widgetTitle = widget.title.trim() || WIDGET_CATALOG.find((item) => item.type === widget.type)?.label || 'Panel';
@@ -283,8 +285,11 @@ function WidgetCardView({
           />
         )}
         <div className="relative z-[1] h-full min-h-0">
-        {!hasWidgetContent(widget.type,content) ? <div className="flex h-full items-center justify-center text-center text-sm"
-          style={{color:palette.textMuted}}>Bu modül için henüz içerik eklenmedi.</div> : isMedia ? renderContent() : <AutoScroll enabled={widget.settings?.autoScroll !== false}
+        {!hasContent ? <div className="flex h-full items-center justify-center gap-2 text-center text-xs"
+          style={{color:palette.textMuted}}>
+          <span className="shrink-0 scale-[0.8] opacity-70">{WIDGET_ICONS[widget.type]}</span>
+          <span className="whitespace-nowrap">Henüz içerik yok.</span>
+        </div> : isMedia ? renderContent() : <AutoScroll enabled={widget.settings?.autoScroll !== false}
           speed={widget.settings?.scrollSpeed}>{renderContent()}{widget.type !== 'custom-panel' && widget.settings?.customBlocks?.some(b => b.visible) && <div className="mt-2.5"><CustomPanelWidget blocks={widget.settings.customBlocks} now={now} serverUrl={serverUrl} palette={palette} accent={widgetAccent} /></div>}</AutoScroll>}
         </div>
       </div>

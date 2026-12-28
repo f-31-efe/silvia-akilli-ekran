@@ -189,7 +189,8 @@ body,
   .silvia-fade-in,.silvia-slide-in,.silvia-ken-burns,.silvia-pulse,.splash-logo-anim,.splash-text-anim { animation-duration: .01ms !important; }
 }
 
-.auto-scroll-viewport {height:100%;min-height:0;overflow:hidden;scrollbar-width:none}
+.auto-scroll-viewport {height:100%;min-height:0;overflow:hidden;scrollbar-width:none;mask-image:linear-gradient(to right,transparent 0,#000 10px,#000 calc(100% - 10px),transparent 100%);-webkit-mask-image:linear-gradient(to right,transparent 0,#000 10px,#000 calc(100% - 10px),transparent 100%)}
+.silvia-edge-fade {mask-image:linear-gradient(to right,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);-webkit-mask-image:linear-gradient(to right,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%)}
 .auto-scroll-content {min-height:100%;display:flow-root}
 .auto-scroll-content > div {height:auto!important;overflow:visible!important}
 .auto-scroll-content .overflow-hidden {overflow:visible!important}

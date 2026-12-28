@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Wifi, WifiOff, RefreshCw, Settings2, MonitorPlay } from 'lucide-react';
+import { DEVELOPER_BRAND_NAME } from '@silvia/shared';
 import type { BrandingConfig } from '@silvia/shared';
 import { resolveMediaUrl } from '../lib/storage';
 
@@ -180,7 +181,7 @@ export function PairingScreen({
       {/* Alt bilgi */}
       <div className="flex items-center justify-between text-xs text-slate-400">
         <div className="flex items-center gap-2.5">
-          <img src={devLogo} alt={branding.developerName} className="h-5 w-auto object-contain" />
+          <img src={devLogo} alt={DEVELOPER_BRAND_NAME} className="h-5 w-auto object-contain" />
           <span>{branding.developerTagline} · Yerel ağ öncelikli çevrimdışı destekli mimari</span>
         </div>
         <span>İpucu: Ayarlar menüsü için Ctrl+Shift+A veya F2 tuşuna basabilirsiniz</span>

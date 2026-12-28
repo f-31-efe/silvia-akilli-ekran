@@ -2,7 +2,7 @@ import {SmartData} from '../components/SmartData';
 import {QuickPasteDialog} from '../components/QuickPasteDialog';
 import {ImageCropModal} from '../components/ImageCropModal';
 import {parseFlexibleDate} from '@silvia/shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {Inbox} from 'lucide-react';
 import {
   Plus,
@@ -19,6 +19,13 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import {
+  computeBellStatus,
+  formatBellRange,
+  getClassGradeAccent,
+  getScheduledClassRows,
+  getTurkishDayOfWeek,
+  compareClassNames,
+  normalizeScheduleDay,
   ALL_DAYS_TR,
   DAY_LABELS_TR,
   generateId,
@@ -138,7 +145,12 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
     imageUrl: '',
   });
 
-  const [lessonDay, setLessonDay] = useState<DayOfWeek>('pazartesi');
+  const [lessonDay, setLessonDay] = useState<DayOfWeek>(() => {
+    const today = getTurkishDayOfWeek();
+    return today === 'cumartesi' || today === 'pazar' ? 'pazartesi' : today;
+  });
+  const [schedulePreviewNow, setSchedulePreviewNow] = useState(() => new Date());
+  const [lessonPreviewPeriod, setLessonPreviewPeriod] = useState<'real' | number>('real');
   const [lessonForm, setLessonForm] = useState({
     period: 1,
     className: '9-A',
@@ -146,6 +158,18 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
     teacher: '',
     room: '',
   });
+
+  useEffect(() => {
+    if (activeTab !== 'schedule') return;
+    const timer = window.setInterval(() => setSchedulePreviewNow(new Date()), 15000);
+    return () => window.clearInterval(timer);
+  }, [activeTab]);
+  const scheduleStatus = computeBellStatus(content.bellSchedule, schedulePreviewNow);
+  const schedulePreviewPeriod = lessonPreviewPeriod === 'real'
+    ? scheduleStatus.currentPeriod ?? scheduleStatus.nextPeriod ?? 1
+    : lessonPreviewPeriod;
+  const schedulePreviewBell = content.bellSchedule.find((item) => !item.isBreak && Number(item.period) === Number(schedulePreviewPeriod));
+  const schedulePreviewRows = getScheduledClassRows(content.lessons, lessonDay, schedulePreviewPeriod);
 
   const [dutyDay, setDutyDay] = useState<DayOfWeek>('pazartesi');
   const [dutyForm, setDutyForm] = useState({
@@ -603,7 +627,8 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                       }
                       setUploadProgress(null);
                       if (added.length > 0) {
-                        void onSaveSection('photos', [...orderedPhotos, ...added]);
+                        await onSaveSection('photos', [...orderedPhotos, ...added]);
+                        if (added.length === 1) setCropTarget({ kind: 'photo', id: added[0].id, url: added[0].imageUrl });
                         setPhotoTitle('');
                         setPhotoCaption('');
                         onNotify(`${added.length} fotoğraf galeriye eklendi.`);
@@ -840,13 +865,30 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                             </div>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
+                            <label className="cursor-pointer rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-50">
+                              Değiştir
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={async (event) => {
+                                  const file = event.target.files?.[0];
+                                  event.target.value = '';
+                                  if (!file) return;
+                                  const url = await handleUploadAsset(file, 'image');
+                                  if (!url) return;
+                                  void onSaveSection('photos', orderedPhotos.map((item) => item.id === ph.id ? { ...item, imageUrl: url, imageTransform: undefined, fit: 'cover' } : item));
+                                  setCropTarget({ kind: 'photo', id: ph.id, url });
+                                }}
+                              />
+                            </label>
                             <button
                               type="button"
-                              title="Kırp / Odak"
-                              onClick={() => setCropTarget({ kind: 'photo', id: ph.id, url: ph.imageUrl, transform: ph.imageTransform })}
+                              title="Düzenle / Kırp"
+                              onClick={() => setCropTarget({ kind: 'photo', id: ph.id, url: ph.imageUrl, transform: ph.imageTransform ?? { fit: ph.fit } })}
                               className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700"
                             >
-                              Kırp
+                              Düzenle / Kırp
                             </button>
                             <button
                               type="button"
@@ -1295,6 +1337,59 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             )}
           </div>
 
+          <section className="rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold tracking-tight text-slate-900">Saat / Ders Önizle</h3>
+                <p className="mt-0.5 text-[11px] text-slate-500">Seçili günün şubelerini ders saatine göre birlikte kontrol edin.</p>
+              </div>
+              <select
+                value={lessonPreviewPeriod === 'real' ? 'real' : String(lessonPreviewPeriod)}
+                onChange={(event) => setLessonPreviewPeriod(event.target.value === 'real' ? 'real' : Number(event.target.value))}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700"
+                aria-label="Saat / Ders Önizle"
+              >
+                <option value="real">Gerçek Zaman</option>
+                {Array.from({ length: 8 }, (_, index) => index + 1).map((period) => (
+                  <option key={period} value={period}>{period}. Ders</option>
+                ))}
+              </select>
+            </div>
+            <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2 text-xs">
+              <span className="font-semibold text-slate-800">
+                {lessonPreviewPeriod === 'real' ? scheduleStatus.label : String(schedulePreviewPeriod) + '. Ders Önizleme'}
+              </span>
+              <span className="tabular-nums text-slate-500">
+                {schedulePreviewBell ? formatBellRange(schedulePreviewBell) : 'Zil saati tanımlı değil'}
+              </span>
+            </div>
+            {lessonPreviewPeriod === 'real' && (scheduleStatus.state === 'after-school' || scheduleStatus.state === 'weekend') ? (
+              <p className="mt-3 rounded-lg bg-slate-50 px-3 py-4 text-center text-xs font-medium text-slate-500">
+                {scheduleStatus.state === 'weekend' ? 'Hafta sonu · İyi dinlenmeler' : 'Ders Dışı · İyi dinlenmeler'}
+              </p>
+            ) : schedulePreviewRows.length === 0 ? (
+              <p className="mt-3 text-xs text-slate-500">Bu gün için sınıf programı bulunmuyor.</p>
+            ) : (
+              <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
+                {schedulePreviewRows.map((row) => {
+                  const gradeAccent = getClassGradeAccent(row.className) || '#64748B';
+                  const details = [row.teacher, row.room].filter((value) => value?.trim()).join(' / ');
+                  return (
+                    <div key={row.className} className="flex min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-2">
+                      <span className="shrink-0 rounded-md px-2 py-1 text-[11px] font-bold tabular-nums" style={{ color: '#0F172A', backgroundColor: gradeAccent + '18', borderLeft: '2px solid ' + gradeAccent }}>
+                        {row.className}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-semibold text-slate-900">{row.subject}</div>
+                        {details && <div className="truncate text-[10px] text-slate-500">{details}</div>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
           {/* CSV & Ders ekleme */}
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1450,8 +1545,8 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {content.lessons
-                    .filter((l) => l.day === lessonDay)
-                    .sort((a, b) => a.period - b.period || a.className.localeCompare(b.className))
+                    .filter((l) => normalizeScheduleDay(l.day) === lessonDay)
+                    .sort((a, b) => a.period - b.period || compareClassNames(a.className, b.className))
                     .map((l) => (
                       <tr key={l.id} className="hover:bg-slate-50">
                         <td className="px-3 py-2 font-semibold tabular-nums">{l.period}. Ders</td>
@@ -1683,7 +1778,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
                 <Upload className="h-3.5 w-3.5" />
-                {staffForm.photoUrl ? 'Fotoğraf Seçildi' : 'Fotoğraf Yükle (Opsiyonel)'}
+                {staffForm.photoUrl ? 'Fotoğrafı Değiştir' : 'Fotoğraf Yükle (Opsiyonel)'}
                 <input
                   type="file"
                   accept="image/*"
@@ -1700,6 +1795,11 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                   }}
                 />
               </label>
+              {staffForm.photoUrl && (
+                <button type="button" onClick={() => setCropTarget({ kind: 'staff-form', url: staffForm.photoUrl, transform: staffForm.imageTransform, aspectClass: 'aspect-square' })} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                  Düzenle / Kırp
+                </button>
+              )}
               <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white">
                 + Kadroya Ekle
               </button>
@@ -1711,7 +1811,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
               <div key={m.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
                 <div className="flex items-center gap-3 min-w-0">
                   {m.photoUrl ? (
-                    <img src={resolveAdminMediaUrl(m.photoUrl)} alt={m.name} className="h-10 w-10 rounded-full object-cover" />
+                    <img src={resolveAdminMediaUrl(m.photoUrl)} alt={m.name} className="h-10 w-10 rounded-full object-cover" style={{ objectPosition: String(m.imageTransform?.posX ?? 50) + '% ' + String(m.imageTransform?.posY ?? 50) + '%', transform: (m.imageTransform?.zoom && m.imageTransform.zoom !== 1) || m.imageTransform?.rotate ? 'scale(' + String(m.imageTransform?.zoom ?? 1) + ') rotate(' + String(m.imageTransform?.rotate ?? 0) + 'deg)' : undefined }} />
                   ) : (
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">
                       {m.name.slice(0, 2).toLocaleUpperCase('tr-TR')}
@@ -1748,7 +1848,7 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
                         onClick={() => setCropTarget({ kind: 'staff', id: m.id, url: m.photoUrl!, transform: m.imageTransform, aspectClass: 'aspect-square' })}
                         className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700"
                       >
-                        Kırp
+                        Düzenle / Kırp
                       </button>
                       <button
                         type="button"
@@ -2062,13 +2162,13 @@ export function ContentPage({ activeTab, content, layout, onSaveSection, onSaveL
           }}
           onSaveCroppedFile={(newUrl, transform) => {
             if (cropTarget.kind === 'photo' && cropTarget.id) {
-              void onSaveSection('photos', content.photos.map((x) => (x.id === cropTarget.id ? { ...x, imageUrl: newUrl, imageTransform: transform } : x)));
+              void onSaveSection('photos', content.photos.map((x) => (x.id === cropTarget.id ? { ...x, imageUrl: newUrl, imageTransform: transform, fit: 'cover' } : x)));
             } else if (cropTarget.kind === 'staff' && cropTarget.id) {
               void onSaveSection('staff', content.staff.map((x) => (x.id === cropTarget.id ? { ...x, photoUrl: newUrl, imageTransform: transform } : x)));
             } else if (cropTarget.kind === 'staff-form') {
               setStaffForm((p) => ({ ...p, photoUrl: newUrl, imageTransform: transform }));
             } else if (cropTarget.kind === 'announcement' && cropTarget.id) {
-              void onSaveSection('announcements', content.announcements.map((x) => (x.id === cropTarget.id ? { ...x, imageUrl: newUrl, imageTransform: transform } : x)));
+              void onSaveSection('announcements', content.announcements.map((x) => (x.id === cropTarget.id ? { ...x, imageUrl: newUrl, imageTransform: transform, fit: 'cover' } : x)));
             } else if (cropTarget.kind === 'announcement-form') {
               setAnnForm((p) => ({ ...p, imageUrl: newUrl, imageTransform: transform }));
             }

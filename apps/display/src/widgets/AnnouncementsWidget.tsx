@@ -26,7 +26,7 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
   const intervalMs = Math.max(4, widget.settings?.intervalSeconds ?? 7) * 1000;
   const pageSize = widget.settings?.autoScroll !== false
     ? Math.max(1, activeItems.length)
-    : activeItems.some((item) => item.body.length > 180 || item.title.length > 65)
+    : activeItems.some((item) => (item.body?.length ?? 0) > 180 || (item.title?.length ?? 0) > 65)
     ? 1
     : Math.max(1, Math.min(4, widget.settings?.maxItems ?? 2));
   const [activePage, setActivePage] = useState(0);
@@ -90,9 +90,9 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
                   <img
                     src={imgSrc}
                     alt={item.title || ''}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full"
                     style={{
-                      objectFit: 'cover',
+                      objectFit: transform?.fit === 'contain' ? 'contain' : 'cover',
                       objectPosition: `${transform?.posX ?? 50}% ${transform?.posY ?? 50}%`,
                       transform:
                         (transform?.zoom && transform.zoom !== 1) || transform?.rotate
@@ -103,7 +103,7 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
                 </div>
               )}
               <div className="relative z-10 min-w-0 flex-1 overflow-hidden">
-                <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <div className="mb-1 flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                     <span
                       className="shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
@@ -126,7 +126,7 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
                 </div>
                 {item.title?.trim() && (
                   <h3
-                    className="break-words font-heading font-semibold leading-snug"
+                    className="min-w-0 line-clamp-3 break-words font-heading font-semibold leading-snug tracking-tight"
                     style={{ color: palette.textPrimary, fontSize: 'calc(0.98rem * var(--font-scale))' }}
                   >
                     {item.title}
@@ -134,7 +134,7 @@ export function AnnouncementsWidget({ items, widget, palette, accent, serverUrl 
                 )}
                 {item.body?.trim() && (
                   <p
-                    className="mt-1 line-clamp-4 break-words leading-relaxed"
+                    className="mt-1 min-w-0 line-clamp-4 break-words leading-relaxed"
                     style={{ color: palette.textSecondary, fontSize: 'calc(0.84rem * var(--font-scale))' }}
                   >
                     {item.body}

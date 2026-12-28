@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Clock, BookOpen } from 'lucide-react';
+import { useMemo } from 'react';
+import { BookOpen, Clock } from 'lucide-react';
 import {
   computeBellStatus,
-  DAY_LABELS_TR,
+  formatBellRange,
+  getClassGradeAccent,
+  getScheduledClassRows,
   type BellPeriod,
-  type DayOfWeek,
   type ScheduleLesson,
   type ThemePalette,
   type WidgetConfig,
@@ -21,40 +22,37 @@ interface Props {
 
 export function LiveScheduleWidget({ widget, lessons, bellSchedule, now, palette, accent }: Props) {
   const bell = useMemo(() => computeBellStatus(bellSchedule, now), [bellSchedule, now]);
-
-  // Hafta sonu veya ders sonrası boş görünmemesi için gösterilecek gün ve ders saatini akıllıca seç
-  const displayDay: DayOfWeek =
-    bell.dayOfWeek === 'cumartesi' || bell.dayOfWeek === 'pazar' ? 'pazartesi' : bell.dayOfWeek;
-
-  const isPreviewFallback =
-    bell.state === 'weekend' || bell.state === 'after-school' || !bell.currentPeriod;
-
-  const displayPeriod = bell.currentPeriod ?? bell.nextPeriod ?? 1;
-
-  const todaysLessons = useMemo(() => {
-    const exact = lessons.filter((l) => l.day === displayDay && l.period === displayPeriod);
-    if (exact.length > 0) return exact;
-    return lessons.filter((l) => l.period === displayPeriod).slice(0, 6);
-  }, [lessons, displayDay, displayPeriod]);
-
-  // Çok sınıf varsa otomatik sayfalama
+  const periodNumber = bell.currentPeriod ?? bell.nextPeriod ??
+    bellSchedule.filter((period) => !period.isBreak).sort((a, b) => a.period - b.period)[0]?.period ?? 1;
+  const period = bellSchedule.find((item) => !item.isBreak && Number(item.period) === Number(periodNumber));
+  const rows = useMemo(
+    () => getScheduledClassRows(lessons, bell.dayOfWeek, periodNumber),
+    [lessons, bell.dayOfWeek, periodNumber]
+  );
   const listMode = widget.settings?.lessonView === 'list';
-  const pageSize = listMode || widget.settings?.autoScroll !== false ? Math.max(1,todaysLessons.length) : 6;
-  const totalPages = Math.max(1, Math.ceil(todaysLessons.length / pageSize));
-  const [page, setPage] = useState(0);
+  const outOfSchool = bell.state === 'after-school' || bell.state === 'weekend';
 
-  useEffect(() => {
-    if (totalPages <= 1) {
-      setPage(0);
-      return;
-    }
-    const timer = window.setInterval(() => setPage((p) => (p + 1) % totalPages), 9000);
-    return () => window.clearInterval(timer);
-  }, [totalPages]);
+  const statusTitle = bell.state === 'lesson' && period
+    ? String(periodNumber) + '. Ders · ' + formatBellRange(period)
+    : bell.state === 'break'
+    ? 'Teneffüs · Sıradaki: ' + String(periodNumber) + '. Ders'
+    : bell.state === 'before-school'
+    ? 'İlk Derse Kalan'
+    : bell.state === 'weekend'
+    ? 'Hafta Sonu · İyi dinlenmeler'
+    : bell.state === 'after-school'
+    ? 'Ders Dışı · İyi dinlenmeler'
+    : 'Ders Dışı';
 
-  const visibleLessons = todaysLessons.slice(page * pageSize, page * pageSize + pageSize);
-
-  const periodObj = bellSchedule.find((b) => b.period === displayPeriod && !b.isBreak);
+  const statusSubtitle = bell.state === 'lesson'
+    ? 'Ders bitimine ' + bell.remainingFormatted
+    : bell.state === 'break'
+    ? (period ? formatBellRange(period) : bell.subLabel) + ' · ' + bell.remainingFormatted
+    : bell.state === 'before-school'
+    ? (period ? formatBellRange(period) : bell.subLabel) + ' · ' + bell.remainingFormatted
+    : bell.state === 'weekend' || bell.state === 'after-school'
+    ? ''
+    : bell.subLabel;
 
   if (lessons.length === 0) {
     return (
@@ -66,30 +64,23 @@ export function LiveScheduleWidget({ widget, lessons, bellSchedule, now, palette
   }
 
   return (
-    <div className="flex h-full flex-col gap-2.5 overflow-hidden">
-      {/* Durum şeridi */}
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
       <div
-        className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2"
+        className={`flex ${outOfSchool ? 'min-h-0 flex-1 justify-center' : 'shrink-0 justify-between'} items-center gap-3 rounded-lg border px-3 py-2`}
         style={{ backgroundColor: palette.accentSoft, borderColor: palette.border }}
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className={`flex min-w-0 items-center gap-2 ${outOfSchool ? 'flex-col text-center' : ''}`}>
           <Clock className="h-4 w-4 shrink-0" style={{ color: accent }} />
           <div className="min-w-0">
-            <div className="truncate text-xs font-bold uppercase tracking-wider" style={{ color: accent }}>
-              {bell.state === 'lesson'
-                ? `${displayPeriod}. Ders · Aktif`
-                : bell.state === 'break'
-                ? `Teneffüs · Sıradaki: ${displayPeriod}. Ders`
-                : bell.state === 'after-school' ? 'Dersler Tamamlandı' : `${DAY_LABELS_TR[displayDay]} · ${displayPeriod}. Ders Önizleme`}
+            <div className="truncate text-xs font-bold leading-tight tracking-tight" style={{ color: palette.textPrimary }}>
+              {statusTitle}
             </div>
-            <div className="truncate text-[11px]" style={{ color: palette.textSecondary }}>
-              {bell.state === 'after-school' ? 'Dersler tamamlandı' : periodObj ? `${periodObj.start} – ${periodObj.end}` : bell.subLabel}
-            </div>
+            {!outOfSchool && <div className="truncate text-[11px] tabular-nums" style={{ color: palette.textSecondary }}>{statusSubtitle}</div>}
           </div>
         </div>
-        {bell.remainingSeconds > 0 && (
+        {!outOfSchool && bell.remainingSeconds > 0 && (
           <div
-            className="tabular-nums rounded-md px-2.5 py-1 text-sm font-bold"
+            className="shrink-0 rounded-md px-2.5 py-1 text-sm font-bold tabular-nums"
             style={{ backgroundColor: accent, color: palette.accentText }}
           >
             {bell.remainingFormatted}
@@ -97,49 +88,55 @@ export function LiveScheduleWidget({ widget, lessons, bellSchedule, now, palette
         )}
       </div>
 
-      {/* Sınıf bazlı tablo */}
-      <div className="flex-1 overflow-hidden">
-        <div className={listMode ? "grid gap-1.5 content-start" : "grid h-full grid-cols-2 gap-2 content-start"}>
-          {visibleLessons.map((lesson) => (
-            listMode ? <div key={lesson.id} className="grid grid-cols-[0.7fr_0.7fr_1.5fr_1.5fr] gap-2 rounded border px-2 py-1.5 text-sm"
-              style={{backgroundColor:palette.surfaceElevated,borderColor:palette.border,color:palette.textPrimary}}>
-              <strong style={{color:accent}}>{lesson.className}</strong><span>{lesson.room?.trim()||''}</span>
-              <span>{lesson.subject}</span><span>{lesson.teacher}</span>
-            </div> : <div
-              key={lesson.id}
-              className="flex items-center gap-2.5 rounded-lg border px-3 py-2"
-              style={{
-                backgroundColor: palette.surfaceElevated,
-                borderColor: palette.border,
-              }}
-            >
-              <div
-                className="flex h-10 w-12 shrink-0 flex-col items-center justify-center rounded-md font-bold"
-                style={{ backgroundColor: palette.bgSecondary, color: accent }}
-              >
-                <span className="text-sm leading-none">{lesson.className}</span>
-                {lesson.room && (
-                  <span className="mt-0.5 text-[9px] font-medium opacity-80">{lesson.room}</span>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div
-                  className="break-words font-semibold leading-tight"
-                  style={{ color: palette.textPrimary, fontSize: 'calc(0.9rem * var(--font-scale))' }}
-                >
-                  {lesson.subject}
-                </div>
-                <div
-                  className="break-words text-xs mt-0.5"
-                  style={{ color: palette.textMuted }}
-                >
-                  {lesson.teacher}
-                </div>
-              </div>
-            </div>
-          ))}
+      {!outOfSchool && (rows.length === 0 ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center text-sm" style={{ color: palette.textMuted }}>
+          Bu ders saati için sınıf tanımı bulunmuyor.
         </div>
-      </div>
+      ) : (
+        <div
+          className="grid min-h-0 flex-1 content-start gap-1.5 overflow-y-auto"
+          style={{ gridTemplateColumns: listMode ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))' }}
+        >
+          {rows.map((row) => {
+            const gradeAccent = getClassGradeAccent(row.className) || accent;
+            const details = [row.teacher, row.room].filter((value) => value?.trim()).join(' / ');
+            return (
+              <div
+                key={row.className}
+                className="flex min-w-0 items-center gap-2 rounded-md border px-2 py-1.5"
+                style={{
+                  backgroundColor: palette.surfaceElevated,
+                  borderColor: palette.border,
+                  borderLeft: '2px solid ' + gradeAccent,
+                }}
+              >
+                <span
+                  className="shrink-0 rounded px-1.5 py-1 text-[10px] font-bold tabular-nums"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, ' + gradeAccent + ' 16%, ' + palette.surface + ')',
+                    color: palette.textPrimary,
+                  }}
+                >
+                  {row.className}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div
+                    className="line-clamp-2 break-words font-semibold leading-tight"
+                    style={{ color: palette.textPrimary, fontSize: 'calc(0.82rem * var(--font-scale))' }}
+                  >
+                    {row.subject}
+                  </div>
+                  {details && (
+                    <div className="mt-0.5 truncate text-[10px]" style={{ color: palette.textMuted }}>
+                      {details}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }

@@ -1,18 +1,45 @@
 import { ALL_DAYS_TR, type DayOfWeek } from './types.js';
 
-export function normalizeDayOfWeek(raw: string): DayOfWeek {
-  const cleaned = raw
-    .trim()
-    .toLowerCase()
-    .replace(/ı/g, 'i')
-    .replace(/ş/g, 's')
-    .replace(/ç/g, 'c')
-    .replace(/ğ/g, 'g')
-    .replace(/ü/g, 'u')
-    .replace(/ö/g, 'o');
-  if ((ALL_DAYS_TR as string[]).includes(cleaned)) {
-    return cleaned as DayOfWeek;
+const DAY_BY_INDEX: DayOfWeek[] = [
+  'pazar',
+  'pazartesi',
+  'sali',
+  'carsamba',
+  'persembe',
+  'cuma',
+  'cumartesi',
+];
+
+export function normalizeDayOfWeek(raw: string | number): DayOfWeek {
+  const value = String(raw ?? '').trim();
+  if (/^\d+$/.test(value)) {
+    const index = Number(value);
+    if (index >= 0 && index <= 6) return DAY_BY_INDEX[index];
+    if (index === 7) return 'pazar';
   }
+  const cleaned = value
+    .toLocaleLowerCase('tr-TR')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
+    .replace(/[^a-z]/g, '');
+  const aliases: Record<string, DayOfWeek> = {
+    pazartesi: 'pazartesi',
+    pzt: 'pazartesi',
+    sali: 'sali',
+    sal: 'sali',
+    carsamba: 'carsamba',
+    car: 'carsamba',
+    persembe: 'persembe',
+    per: 'persembe',
+    cuma: 'cuma',
+    cumartesi: 'cumartesi',
+    cmt: 'cumartesi',
+    pazar: 'pazar',
+    paz: 'pazar',
+  };
+  if (aliases[cleaned]) return aliases[cleaned];
+  if ((ALL_DAYS_TR as string[]).includes(cleaned)) return cleaned as DayOfWeek;
   return 'pazartesi';
 }
 

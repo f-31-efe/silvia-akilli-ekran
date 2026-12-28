@@ -2,6 +2,7 @@ export * from './types.js';
 export * from './themes.js';
 export * from './defaults.js';
 export * from './schedule.js';
+export * from './class-schedule.js';
 export * from './seedData.js';
 export * from './validation.js';
 

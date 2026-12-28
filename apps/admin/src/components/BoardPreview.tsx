@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   Bell,
   BookOpen,
@@ -14,7 +14,13 @@ import {
   Utensils,
 } from 'lucide-react';
 import {
+  DEVELOPER_BRAND_NAME,
   computeBellStatus,
+  formatBellRange,
+  formatTurkishClock,
+  getClassGradeAccent,
+  getScheduledClassRows,
+  hasWidgetContent,
   DAY_LABELS_TR,
   formatShortTurkishDate,
   getFontCssFamily,
@@ -49,13 +55,21 @@ interface Props {
   selectedWidgetId?: string | null;
   onSelectWidget?: (id: string) => void;
   compact?: boolean;
+  showLessonPreviewPicker?: boolean;
 }
 
 /**
  * Gerçek zamanlı 16:9 akıllı tahta önizleme bileşeni.
  * Taslak değişikliklerini tema, font, yerleşim ve içeriklerle birebir yansıtır.
  */
-export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compact }: Props) {
+export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compact, showLessonPreviewPicker }: Props) {
+  const [lessonPreviewPeriod, setLessonPreviewPeriod] = useState<'real' | number>('real');
+  const [previewNow, setPreviewNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!showLessonPreviewPicker) return;
+    const timer = window.setInterval(() => setPreviewNow(new Date()), 15000);
+    return () => window.clearInterval(timer);
+  }, [showLessonPreviewPicker]);
   const theme = useMemo(
     () => getThemeDefinition(snapshot.appearance.themeId),
     [snapshot.appearance.themeId]
@@ -66,8 +80,10 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
   const surfaceTokens = visualSurfaceTokens(snapshot.appearance, accent, p.isDark, p.secondaryAccent);
   const headingFont = getFontCssFamily(snapshot.appearance.headingFont);
   const bodyFont = getFontCssFamily(snapshot.appearance.bodyFont);
-  const bell = useMemo(() => computeBellStatus(snapshot.content.bellSchedule), [snapshot.content.bellSchedule]);
-  const todayDay = getTurkishDayOfWeek();
+  const bell = useMemo(() => computeBellStatus(snapshot.content.bellSchedule, previewNow), [snapshot.content.bellSchedule, previewNow]);
+  const previewPeriod = lessonPreviewPeriod === 'real' ? bell.currentPeriod ?? bell.nextPeriod ?? 1 : lessonPreviewPeriod;
+  const previewBell = snapshot.content.bellSchedule.find((period) => !period.isBreak && Number(period.period) === Number(previewPeriod));
+  const todayDay = getTurkishDayOfWeek(previewNow);
   const displayDay = todayDay === 'cumartesi' || todayDay === 'pazar' ? 'pazartesi' : todayDay;
 
   const globalScale = (snapshot.appearance.contentScale ?? 1) * (snapshot.appearance.fontScale || 1);
@@ -80,49 +96,80 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
     const c = snapshot.content;
     switch (w.type) {
       case 'announcements': {
-        const items = c.announcements.filter((a) => a.active).slice(0, 2);
+        const items = c.announcements.filter((item) => item.active).slice(0, 2);
         return items.length ? (
-          <div className="space-y-1">
-            {items.map((a) => (
-              <div
-                key={a.id}
-                className="rounded px-1.5 py-1 text-[9px]"
-                style={{ backgroundColor: p.surfaceElevated, border: `1px solid ${p.border}` }}
-              >
-                {a.title?.trim() && <div className="truncate font-semibold" style={{ color: p.textPrimary }}>{a.title}</div>}
-                {a.body?.trim() && <div className="truncate opacity-75" style={{ color: p.textSecondary }}>{a.body}</div>}
-              </div>
-            ))}
+          <div className="flex h-full min-h-0 flex-col gap-1 overflow-hidden">
+            {items.map((item) => {
+              const position = item.imagePosition ?? 'top';
+              const transform = item.imageTransform;
+              const imageClass = position === 'left'
+                ? 'relative h-full w-1/3 shrink-0 overflow-hidden rounded'
+                : position === 'thumb'
+                ? 'relative h-6 w-6 shrink-0 overflow-hidden rounded'
+                : 'relative h-5 w-full shrink-0 overflow-hidden rounded';
+              return (
+                <div key={item.id} className={position === 'left' || position === 'thumb' ? 'flex min-h-0 flex-1 items-center gap-1 rounded border p-1' : 'flex min-h-0 flex-1 flex-col gap-0.5 rounded border p-1'} style={{ backgroundColor: p.surfaceElevated, borderColor: p.border }}>
+                  {item.imageUrl && (
+                    <div className={imageClass} style={{ backgroundColor: p.bgSecondary }}>
+                      <img src={resolveAdminMediaUrl(item.imageUrl)} alt="" className="h-full w-full" style={{ objectFit: transform?.fit === 'contain' ? 'contain' : 'cover', objectPosition: String(transform?.posX ?? 50) + '% ' + String(transform?.posY ?? 50) + '%', transform: (transform?.zoom && transform.zoom !== 1) || transform?.rotate ? 'scale(' + String(transform?.zoom ?? 1) + ') rotate(' + String(transform?.rotate ?? 0) + 'deg)' : undefined }} />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1 overflow-hidden">
+                    <div className="flex min-w-0 items-center justify-between gap-1">
+                      <span className="truncate text-[7px] font-semibold" style={{ color: widgetAccent }}>{item.category || 'Duyuru'}</span>
+                      {item.date && <span className="shrink-0 whitespace-nowrap text-[7px] tabular-nums" style={{ color: p.textMuted }}>{formatShortTurkishDate(item.date)}</span>}
+                    </div>
+                    {item.title?.trim() && <div className="line-clamp-2 break-words text-[8px] font-semibold leading-tight" style={{ color: p.textPrimary }}>{item.title}</div>}
+                    {item.body?.trim() && <div className="line-clamp-2 break-words text-[7px] leading-tight" style={{ color: p.textSecondary }}>{item.body}</div>}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div className="text-[9px] opacity-60">Duyuru yok</div>
         );
       }
       case 'live-schedule': {
-        const period = bell.currentPeriod ?? bell.nextPeriod ?? 1;
-        const list = c.lessons.filter((l) => l.day === displayDay && l.period === period).slice(0, 4);
-        return (
-          <div className="grid grid-cols-2 gap-1">
-            {list.map((l) => (
-              <div
-                key={l.id}
-                className="rounded px-1.5 py-0.5 text-[8px]"
-                style={{ backgroundColor: p.surfaceElevated, border: `1px solid ${p.border}` }}
-              >
-                <span className="font-bold" style={{ color: widgetAccent }}>{l.className}</span>{' '}
-                <span className="truncate" style={{ color: p.textPrimary }}>{l.subject}</span>
-              </div>
-            ))}
+        const period = lessonPreviewPeriod === 'real'
+          ? bell.currentPeriod ?? bell.nextPeriod ?? 1
+          : lessonPreviewPeriod;
+        const rows = getScheduledClassRows(c.lessons, displayDay, period);
+        if (lessonPreviewPeriod === 'real' && (bell.state === 'after-school' || bell.state === 'weekend')) {
+          return <div className="text-center text-[9px] opacity-65">
+            {bell.state === 'weekend' ? 'Hafta sonu · İyi dinlenmeler' : 'Ders Dışı · İyi dinlenmeler'}
+          </div>;
+        }
+        return rows.length ? (
+          <div className="grid h-full grid-cols-2 content-start gap-1 overflow-y-auto">
+            {rows.map((row) => {
+              const gradeAccent = getClassGradeAccent(row.className) || widgetAccent;
+              const details = [row.teacher, row.room].filter((value) => value?.trim()).join(' / ');
+              return (
+                <div key={row.className} className="flex min-w-0 items-center gap-1 rounded border px-1 py-0.5" style={{ backgroundColor: p.surfaceElevated, borderColor: p.border, borderLeft: '2px solid ' + gradeAccent }}>
+                  <span className="shrink-0 rounded px-1 py-0.5 font-bold tabular-nums" style={{ color: p.textPrimary, backgroundColor: 'color-mix(in srgb, ' + gradeAccent + ' 18%, ' + p.surface + ')' }}>{row.className}</span>
+                  <div className="min-w-0">
+                    <div className="truncate text-[8px] font-semibold" style={{ color: p.textPrimary }}>{row.subject}</div>
+                    {details && <div className="truncate text-[7px]" style={{ color: p.textMuted }}>{details}</div>}
+                  </div>
+                </div>
+              );
+            })}
           </div>
+        ) : (
+          <div className="text-[9px] opacity-60">Sınıf programı yok</div>
         );
       }
       case 'photos': {
-        const photo = c.photos.find((ph) => ph.active);
+        const photo = c.photos.find((item) => item.active);
+        const transform = photo?.imageTransform;
+        const effectiveFit = transform?.fit === 'contain' || (!transform?.fit && photo?.fit === 'contain') ? 'contain' : 'cover';
         return photo ? (
           <img
             src={resolveAdminMediaUrl(photo.imageUrl)}
-            alt={photo.title}
-            className="h-full w-full rounded object-cover"
+            alt={photo.title || ''}
+            className="h-full w-full rounded"
+            style={{ objectFit: effectiveFit, objectPosition: String(transform?.posX ?? 50) + '% ' + String(transform?.posY ?? 50) + '%', transform: (transform?.zoom && transform.zoom !== 1) || transform?.rotate ? 'scale(' + String(transform?.zoom ?? 1) + ') rotate(' + String(transform?.rotate ?? 0) + 'deg)' : undefined }}
           />
         ) : (
           <div className="text-[9px] opacity-60">Fotoğraf yok</div>
@@ -160,10 +207,22 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
       }
       case 'staff':
         return (
-          <div className="space-y-0.5 text-[8px]">
-            {c.staff.filter((s) => s.active).slice(0, 3).map((s) => (
-              <div key={s.id} className="truncate" style={{ color: p.textPrimary }}>
-                {s.name?.trim() && <strong>{s.name}</strong>}{s.name?.trim() && s.role?.trim() ? ' · ' : ''}{s.role?.trim() && <span style={{ color: p.textMuted }}>{s.role}</span>}
+          <div className="space-y-1 text-[8px]">
+            {c.staff.filter((member) => member.active).slice(0, 3).map((member) => (
+              <div key={member.id} className="flex min-w-0 items-center gap-1">
+                {member.photoUrl && (
+                  <img
+                    src={resolveAdminMediaUrl(member.photoUrl)}
+                    alt=""
+                    className="h-3.5 w-3.5 shrink-0 rounded-full object-cover"
+                    style={{ objectPosition: String(member.imageTransform?.posX ?? 50) + '% ' + String(member.imageTransform?.posY ?? 50) + '%', transform: (member.imageTransform?.zoom && member.imageTransform.zoom !== 1) || member.imageTransform?.rotate ? 'scale(' + String(member.imageTransform?.zoom ?? 1) + ') rotate(' + String(member.imageTransform?.rotate ?? 0) + 'deg)' : undefined }}
+                  />
+                )}
+                <div className="min-w-0 truncate" style={{ color: p.textPrimary }}>
+                  {member.name?.trim() && <strong>{member.name}</strong>}
+                  {member.name?.trim() && member.role?.trim() ? ' · ' : ''}
+                  {member.role?.trim() && <span style={{ color: p.textMuted }}>{member.role}</span>}
+                </div>
               </div>
             ))}
           </div>
@@ -226,7 +285,24 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
   };
 
   return (
-    <div
+    <div className="space-y-2">
+      {showLessonPreviewPicker && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+          <label htmlFor="board-lesson-preview" className="text-xs font-semibold tracking-tight text-slate-700">Saat / Ders Önizle</label>
+          <select
+            id="board-lesson-preview"
+            value={lessonPreviewPeriod === 'real' ? 'real' : String(lessonPreviewPeriod)}
+            onChange={(event) => setLessonPreviewPeriod(event.target.value === 'real' ? 'real' : Number(event.target.value))}
+            className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+          >
+            <option value="real">Gerçek Zaman</option>
+            {Array.from({ length: 8 }, (_, index) => index + 1).map((period) => (
+              <option key={period} value={period}>{period}. Ders</option>
+            ))}
+          </select>
+        </div>
+      )}
+      <div
       className="silvia-board-root relative aspect-video w-full overflow-hidden rounded-xl border border-slate-200 shadow-sm"
       style={{ ...(surfaceTokens as CSSProperties), backgroundColor: p.bg, fontFamily: bodyFont,
         backgroundImage: snapshot.appearance.backgroundStyle === 'school-photo' && snapshot.appearance.backgroundImageUrl
@@ -262,7 +338,7 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
                 ? 'color-mix(in srgb,' + p.headerBg + ' 82%, transparent)' : p.headerBg,
               backdropFilter: visualEffects.quality !== 'clean' && (snapshot.appearance.material ?? (snapshot.appearance.themeId.startsWith('liquid-') ? 'glass' : 'outlined')) === 'glass' && !snapshot.appearance.reducedTransparency ? 'blur(var(--silvia-surface-blur, 4px)) saturate(var(--silvia-surface-saturation, 1.035))' : undefined,
               color: p.headerText,
-              borderBottom: `2px solid ${snapshot.appearance.accentOverride || p.headerBorder}`,
+              borderBottom: '1px solid ' + (p.isDark ? p.border : p.headerBorder),
             }}
           >
             <div className="flex items-center gap-2 min-w-0">
@@ -280,10 +356,10 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
             <div className="flex items-center gap-2 text-[9px] tabular-nums opacity-90">
               {snapshot.layout.header.showBellCountdown && (
                 <span className="rounded px-1.5 py-0.5 bg-white/10">
-                  {bell.label} · {bell.remainingFormatted}
+                  {lessonPreviewPeriod === 'real' ? bell.state === 'lesson' && previewBell ? bell.label + ' · ' + formatBellRange(previewBell) : bell.label + ' · ' + bell.remainingFormatted : String(previewPeriod) + '. Ders Önizleme · ' + (previewBell ? formatBellRange(previewBell) : 'Zil saati tanımlı değil')}
                 </span>
               )}
-              {snapshot.layout.header.showClock && <span className="font-bold">10:42</span>}
+              {snapshot.layout.header.showClock && <span className="font-bold">{formatTurkishClock(previewNow)}</span>}
             </div>
           </div>
         )}
@@ -334,7 +410,13 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
                   </span>
                 </div>}
                 <div className="min-h-0 flex-1 overflow-hidden p-1.5" style={{ zoom: globalScale * (w.settings?.fontScale ?? 1), padding: `${(w.settings?.paddingPx ?? snapshot.appearance.cardPaddingPx) * 0.25}px` }}>
-                  {renderWidgetSnippet(w)}
+                  {!hasWidgetContent(w.type, snapshot.content) ||
+                  (w.type === 'custom-panel' && !w.settings?.customBlocks?.some((block) => block.visible)) ? (
+                    <div className="flex h-full items-center justify-center gap-1.5 text-[8px] opacity-65" style={{ color: p.textMuted }}>
+                      <Icon className="h-3 w-3 shrink-0" style={{ color: w.settings?.accentOverride || accent }} />
+                      <span className="whitespace-nowrap">Henüz içerik yok.</span>
+                    </div>
+                  ) : renderWidgetSnippet(w)}
                 </div>
               </div>
             );
@@ -351,14 +433,15 @@ export function BoardPreview({ snapshot, selectedWidgetId, onSelectWidget, compa
               color: p.tickerText,
             }}
           >
-            <span className="truncate opacity-90">
+            <span className="min-w-0 flex-1 truncate opacity-90">
               {snapshot.layout.footer.items[0] || snapshot.branding.schoolName}
             </span>
             {snapshot.layout.footer.showDeveloperCredit && (
-              <span className="shrink-0 font-semibold text-amber-400">{snapshot.branding.developerName}</span>
+              <span className="shrink-0 whitespace-nowrap font-semibold" style={{ color: p.isDark ? '#EAB308' : '#92400E' }}>{DEVELOPER_BRAND_NAME}</span>
             )}
           </div>
         )}
+      </div>
       </div>
     </div>
   );

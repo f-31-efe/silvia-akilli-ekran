@@ -59,12 +59,12 @@ export function StaffWidget({ staff, widget, serverUrl, palette, accent }: Props
     ? 'grid h-full min-h-0 flex-1 grid-cols-3 grid-rows-1 gap-2'
     : 'grid h-full min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-2';
   const slideAvatarClass = cardsPerSlide === 1
-    ? 'h-32 w-32'
+    ? 'h-40 w-40'
     : cardsPerSlide === 2
-    ? 'h-20 w-20'
+    ? 'h-28 w-28'
     : cardsPerSlide === 3
-    ? 'h-16 w-16'
-    : 'h-14 w-14';
+    ? 'h-24 w-24'
+    : 'h-20 w-20';
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">

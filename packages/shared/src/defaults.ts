@@ -8,12 +8,14 @@ import {
 } from './types.js';
 import { createEmptyContent } from './empty-content.js';
 
+export const DEVELOPER_BRAND_NAME = 'Sılvıa Studıo';
+
 export const DEFAULT_BRANDING: BrandingConfig = {
   schoolName: 'Dörtyol Fen Lisesi',
   schoolShortName: 'DFL',
   schoolSubtitle: 'T.C. Millî Eğitim Bakanlığı · Hatay / Dörtyol',
   schoolLogoUrl: '/branding/dortyol-fen-lisesi-logo.jpg',
-  developerName: 'Sılvıa Studıo',
+  developerName: DEVELOPER_BRAND_NAME,
   developerLogoUrl: '/branding/silvia-studio-logo.png',
   developerTagline: 'Created by SILVIA STUDIO',
 };

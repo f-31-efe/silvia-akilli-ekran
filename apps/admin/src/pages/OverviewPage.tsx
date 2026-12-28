@@ -160,7 +160,7 @@ export function OverviewPage({
               Düzenleyiciyi Aç
             </button>
           </div>
-          <BoardPreview snapshot={snapshot} />
+          <BoardPreview snapshot={snapshot} showLessonPreviewPicker />
         </div>
 
         <div className="flex flex-col gap-4 lg:col-span-4">

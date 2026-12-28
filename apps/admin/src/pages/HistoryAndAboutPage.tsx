@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {HelpTip} from '../components/HelpTip';
 import {LEGAL_DOCUMENTS} from '@silvia/shared';
 import { History, RotateCcw, Download, Upload } from 'lucide-react';
-import { getThemeDefinition, type BoardSnapshot, type BrandingConfig } from '@silvia/shared';
+import { DEVELOPER_BRAND_NAME, getThemeDefinition, type BoardSnapshot, type BrandingConfig } from '@silvia/shared';
 import { api, resolveAdminMediaUrl, type PublishHistorySummary } from '../lib/api';
 
 interface HistoryProps {
@@ -208,7 +208,7 @@ export function AboutPage({ branding,info,version,deviceCount }: { branding: Bra
         <div className="flex flex-wrap items-center gap-6">
           <img
             src={resolveAdminMediaUrl(branding.developerLogoUrl)}
-            alt={branding.developerName}
+            alt={DEVELOPER_BRAND_NAME}
             className="h-24 w-24 rounded-xl bg-[#050D20] p-1.5 object-contain"
           />
           <div>
@@ -219,7 +219,7 @@ export function AboutPage({ branding,info,version,deviceCount }: { branding: Bra
               Sılvıa Ekran &amp; Sılvıa Yönetim Paneli
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              <strong>{branding.schoolName}</strong> için <strong>{branding.developerName}</strong> tarafından geliştirilen yerel ağ (Wi-Fi/LAN) tabanlı akıllı tahta bilgilendirme sistemi.
+              <strong>{branding.schoolName}</strong> için <strong>{DEVELOPER_BRAND_NAME}</strong> tarafından geliştirilen yerel ağ (Wi-Fi/LAN) tabanlı akıllı tahta bilgilendirme sistemi.
             </p>
           </div>
         </div>
@@ -235,7 +235,7 @@ export function AboutPage({ branding,info,version,deviceCount }: { branding: Bra
           </div>
           <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
             <div className="text-slate-500">Geliştirici</div>
-            <div className="mt-1 font-bold text-slate-900">{branding.developerName}</div>
+            <div className="mt-1 font-bold text-slate-900">{DEVELOPER_BRAND_NAME}</div>
           </div>
         </div>
 
@@ -255,7 +255,7 @@ export function AboutPage({ branding,info,version,deviceCount }: { branding: Bra
             Sistem internet bağlantısı kesilse bile aynı yerel ağ (Wi-Fi/Ethernet) üzerinde çalışmaya devam eder. Akıllı tahta istemcisi son yayınlanan veriyi önbellekte saklar ve bağlantı yeniden kurulduğunda otomatik senkronize olur.
           </p>
           <p className="mt-2 text-slate-500">
-            © {new Date().getFullYear()} {branding.developerName} · {branding.schoolName}
+            © {new Date().getFullYear()} {DEVELOPER_BRAND_NAME} · {branding.schoolName}
           </p>
         </div>
       </div>

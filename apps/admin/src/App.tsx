@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import adminPackage from '../package.json';
+import { DEVELOPER_BRAND_NAME } from '@silvia/shared';
 import {
   LayoutDashboard,
   LayoutGrid,
@@ -415,12 +416,12 @@ export default function App() {
         <div className="border-t border-slate-200 px-4 py-3 flex items-center gap-2.5">
           <img
             src={resolveAdminMediaUrl(snapshot.branding.developerLogoUrl)}
-            alt={snapshot.branding.developerName}
+            alt={DEVELOPER_BRAND_NAME}
             className="h-7 w-7 rounded object-contain bg-[#050D20] p-0.5"
           />
           <div className="min-w-0 leading-tight">
             <div className="truncate text-[11px] font-semibold text-slate-800">
-              {snapshot.branding.developerName}
+              {DEVELOPER_BRAND_NAME}
             </div>
             <div className="truncate text-[10px] text-slate-400">v{adminPackage.version} · Yerel Ağ</div>
           </div>

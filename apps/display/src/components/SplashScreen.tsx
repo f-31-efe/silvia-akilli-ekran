@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { DEVELOPER_BRAND_NAME } from '@silvia/shared';
 import type { BrandingConfig } from '@silvia/shared';
 import { resolveMediaUrl } from '../lib/storage';
 
@@ -46,7 +47,7 @@ export function SplashScreen({ branding, serverUrl, durationMs, onComplete }: Pr
         <div className="splash-logo-anim flex items-center justify-center">
           <img
             src={devLogo}
-            alt={branding.developerName}
+            alt={DEVELOPER_BRAND_NAME}
             className="splash-brand-image h-auto w-72 object-contain sm:w-96"
           />
         </div>
@@ -66,7 +67,7 @@ export function SplashScreen({ branding, serverUrl, durationMs, onComplete }: Pr
               alt={branding.schoolName}
               className="h-6 w-6 rounded-full object-cover ring-1 ring-white/25 bg-white"
             />
-            <span>Geliştirici: {branding.developerName} · {branding.schoolName}</span>
+            <span>Geliştirici: {DEVELOPER_BRAND_NAME} · {branding.schoolName}</span>
           </div>
         </div>
 

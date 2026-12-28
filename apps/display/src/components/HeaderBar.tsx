@@ -36,7 +36,7 @@ export function HeaderBar({
   if (!header.visible) return null;
 
   const schoolLogo = resolveMediaUrl(branding.schoolLogoUrl, serverUrl);
-  const borderColor = palette.isDark ? accent : palette.headerBorder;
+  const borderColor = palette.isDark ? palette.border : palette.headerBorder;
   const headerIsLight = !palette.isDark && palette.headerBg.toLowerCase() === '#ffffff';
 
   return (
@@ -46,7 +46,7 @@ export function HeaderBar({
         height: `${heightOverridePx ?? header.heightPx}px`,
         backgroundColor: palette.headerBg,
         color: palette.headerText,
-        borderBottom: `3px solid ${borderColor}`,
+        borderBottom: `1px solid ${borderColor}`,
       }}
     >
       {/* Sol: Logo + Okul Adı */}

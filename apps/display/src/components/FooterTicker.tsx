@@ -1,4 +1,4 @@
-import type { BrandingConfig, FooterTickerConfig, ThemePalette } from '@silvia/shared';
+import { DEVELOPER_BRAND_NAME, type BrandingConfig, type FooterTickerConfig, type ThemePalette } from '@silvia/shared';
 
 interface Props {
   footer: FooterTickerConfig;
@@ -28,7 +28,7 @@ export function FooterTicker({ footer, branding, palette, accent, connected, dem
       {/* Sol durum etiketi */}
       {footer.showStatusDot && (
         <div
-          className="silvia-ticker-label z-10 flex h-full shrink-0 items-center gap-2 border-r px-4 text-[11px] font-semibold uppercase tracking-wider"
+          className="silvia-ticker-label z-10 flex h-full shrink-0 items-center gap-2 whitespace-nowrap border-r px-4 text-[11px] font-semibold uppercase tracking-wider"
           style={{
             backgroundColor: palette.tickerBg,
             borderColor: 'rgba(255,255,255,0.12)',
@@ -45,7 +45,7 @@ export function FooterTicker({ footer, branding, palette, accent, connected, dem
       )}
 
       {/* Kayan yazı bandı */}
-      <div className="relative flex-1 overflow-hidden">
+      <div className="silvia-edge-fade relative flex-1 min-w-0 overflow-hidden">
         <div
           className="silvia-marquee-track items-center gap-10 whitespace-nowrap text-sm font-medium"
           style={{ animationDuration: `${duration}s` }}
@@ -69,14 +69,15 @@ export function FooterTicker({ footer, branding, palette, accent, connected, dem
       {/* Sağ: Sılvıa Studıo atfı */}
       {footer.showDeveloperCredit && (
         <div
-          className="z-10 flex h-full shrink-0 items-center border-l px-4 text-[11px] font-semibold tracking-wide text-amber-300"
+          className="z-10 flex h-full shrink-0 items-center whitespace-nowrap border-l px-4 text-[11px] font-semibold tracking-wide"
           style={{
             backgroundColor: palette.tickerBg,
             borderColor: 'rgba(255,255,255,0.12)',
+            color: palette.isDark ? '#EAB308' : '#92400E',
             opacity: 1,
           }}
         >
-          {branding.developerName}
+          {DEVELOPER_BRAND_NAME}
         </div>
       )}
     </footer>

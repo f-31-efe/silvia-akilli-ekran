@@ -526,7 +526,7 @@ export function AppearancePage({
         <div className="xl:col-span-5">
           <div className="sticky top-6 rounded-xl border border-slate-200 bg-white p-4">
             <h3 className="mb-3 text-sm font-semibold text-slate-900">Canlı Tema Önizlemesi</h3>
-            <BoardPreview snapshot={snapshot} />
+            <BoardPreview snapshot={snapshot} showLessonPreviewPicker />
             <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
               Türkçe karakter testi: <strong>Dörtyol Fen Lisesi · ğ ü ş ı İ ö ç Ğ Ü Ş Ö Ç</strong>. Tüm temalar yüksek kontrast ve koridor mesafesinden okunabilirlik gözetilerek tasarlanmıştır.
             </p>
